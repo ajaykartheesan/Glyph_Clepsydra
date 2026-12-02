@@ -874,9 +874,9 @@ kbd {
 /* HUD Bar */
 .hud-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(92px, 0.72fr)) minmax(205px, 1.4fr) minmax(162px, 1.05fr) minmax(156px, 1.0fr);
-  gap: 0.6rem;
-  padding: 0.58rem 1.35rem;
+  grid-template-columns: minmax(176px, 1.15fr) minmax(105px, 0.72fr) minmax(105px, 0.72fr) minmax(215px, 1.45fr) minmax(162px, 1.05fr) minmax(162px, 1.05fr);
+  gap: 0.55rem;
+  padding: 0.5rem 1.35rem;
   background: linear-gradient(180deg, rgba(40, 28, 18, 0.96) 0%, rgba(25, 18, 12, 0.98) 100%);
   border-bottom: 1px solid rgba(212, 166, 74, 0.25);
   z-index: 2;
@@ -930,8 +930,68 @@ kbd {
 
 .hud-card-water,
 .hud-card-stability,
-.hud-card-wind {
-  gap: 0.35rem;
+.hud-card-wind,
+.hud-card-level {
+  gap: 0.26rem;
+}
+
+.hud-level-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-objective {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--sand-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.level-progress-track {
+  height: 7px;
+  border-color: rgba(212, 166, 74, 0.42);
+}
+
+.level-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b45309 0%, #d4a64a 55%, #38bdf8 100%);
+  box-shadow: 0 0 10px rgba(212, 166, 74, 0.45);
+  transition: width 150ms ease;
+}
+
+.hud-card-timer.is-low-time {
+  border-color: rgba(248, 113, 113, 0.85);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.3);
+}
+
+.hud-card-timer.is-low-time .hud-value {
+  color: #fca5a5;
+}
+
+.hud-card-stability.is-warning {
+  border-color: rgba(252, 211, 77, 0.78);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.25);
+}
+
+.hud-card-stability.is-critical {
+  border-color: rgba(248, 113, 113, 0.88);
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.36);
+}
+
+.hud-card-wind.is-inactive {
+  opacity: 0.78;
+}
+
+.hud-card-wind.is-inactive .water-track {
+  border-color: rgba(200, 157, 104, 0.22);
 }
 
 .wind-fill {
@@ -952,29 +1012,74 @@ kbd {
   box-shadow: 0 0 18px rgba(239, 68, 68, 0.32);
 }
 
-.wind-warning-toast {
+.notification-dock {
   position: absolute;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.42rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid rgba(252, 211, 77, 0.78);
-  background: linear-gradient(135deg, rgba(120, 53, 15, 0.92), rgba(45, 22, 10, 0.94));
-  color: #fef3c7;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.35), 0 6px 18px rgba(0, 0, 0, 0.5);
+  gap: 0.45rem;
+  max-width: calc(100% - 3rem);
   pointer-events: none;
 }
 
+.event-toast,
+.wind-warning-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 166, 74, 0.68);
+  background: linear-gradient(135deg, rgba(46, 31, 19, 0.93), rgba(20, 14, 9, 0.95));
+  color: var(--sand-text);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 18px rgba(212, 166, 74, 0.26), 0 6px 18px rgba(0, 0, 0, 0.5);
+  animation: toastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.wind-warning-toast {
+  border-color: rgba(252, 211, 77, 0.78);
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.92), rgba(45, 22, 10, 0.94));
+  color: #fef3c7;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.35), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.event-toast[hidden],
 .wind-warning-toast[hidden] {
   display: none;
+}
+
+.event-toast.is-low {
+  border-color: rgba(245, 158, 11, 0.72);
+  color: #fde68a;
+}
+
+.event-toast.is-high,
+.event-toast.is-danger {
+  border-color: rgba(248, 113, 113, 0.88);
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.94), rgba(45, 16, 12, 0.95));
+  color: #fee2e2;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.38), 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.event-toast.is-warning {
+  border-color: rgba(252, 211, 77, 0.85);
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.92), rgba(45, 22, 10, 0.94));
+  color: #fef3c7;
+}
+
+.event-toast.is-success {
+  border-color: rgba(52, 211, 153, 0.8);
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.92), rgba(14, 34, 30, 0.95));
+  color: #a7f3d0;
+  box-shadow: 0 0 22px rgba(52, 211, 153, 0.34), 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
 .wind-warning-toast.is-gust {
@@ -1173,6 +1278,43 @@ kbd {
   box-shadow: 0 0 36px rgba(56, 189, 248, 0.25), 0 24px 60px rgba(0, 0, 0, 0.86);
 }
 
+.complete-score-panel {
+  margin-top: 0.95rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: rgba(18, 13, 9, 0.78);
+  border: 1px solid rgba(212, 166, 74, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+}
+
+.score-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--sand-muted);
+}
+
+.score-line strong {
+  color: var(--blue-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-line-total {
+  margin-top: 0.25rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(212, 166, 74, 0.25);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.score-line-total strong {
+  color: #6ee7b7;
+}
+
 .complete-kicker {
   color: #6ee7b7;
 }
@@ -1264,6 +1406,17 @@ kbd {
   100% { transform: translateX(200%); }
 }
 
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
@@ -1295,6 +1448,11 @@ kbd {
 }
 
 @media (max-width: 720px) {
+  .hud-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .hud-card-level,
   .hud-card-water,
   .hud-card-stability,
   .hud-card-wind {

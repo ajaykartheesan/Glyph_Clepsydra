@@ -441,28 +441,38 @@
 
         <!-- Heads-Up Display (HUD) -->
         <section class="hud-bar" aria-label="Game Status Heads-Up Display">
-          <div class="hud-card">
-            <span class="hud-label">Current Level</span>
+          <div id="hud-card-level" class="hud-card hud-card-level">
+            <div class="hud-water-header">
+              <span class="hud-label">Current Level</span>
+              <span id="hud-progress-pct" class="hud-match-pill">0%</span>
+            </div>
             <div class="hud-value-row">
               <span class="hud-icon" aria-hidden="true">◈</span>
               <span id="hud-level" class="hud-value">01 / 05</span>
+              <span id="hud-level-name" class="hud-level-name">Hall of First Flow</span>
+            </div>
+            <span id="hud-objective-text" class="hud-objective">Match A 50% &amp; B 50% • Balance Crystal</span>
+            <div id="hud-progress-track" class="water-track level-progress-track" role="progressbar" aria-label="Chamber completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="hud-progress-fill" class="level-progress-fill" style="width: 0%;"></div>
             </div>
           </div>
 
-          <div class="hud-card">
+          <div id="hud-card-score" class="hud-card">
             <span class="hud-label">Score</span>
             <div class="hud-value-row">
               <span class="hud-icon" aria-hidden="true">✦</span>
               <span id="hud-score" class="hud-value">0000</span>
             </div>
+            <span id="hud-level-score-hint" class="hud-objective">Chamber: +0 pts</span>
           </div>
 
-          <div class="hud-card">
+          <div id="hud-card-timer" class="hud-card hud-card-timer">
             <span class="hud-label">Timer</span>
             <div class="hud-value-row">
               <span class="hud-icon hud-icon-blue" aria-hidden="true">⏳</span>
               <span id="hud-timer" class="hud-value">02:30</span>
             </div>
+            <span id="hud-timer-status" class="hud-objective">Chamber Sands</span>
           </div>
 
           <div class="hud-card hud-card-water">
@@ -496,7 +506,7 @@
           </div>
 
           <!-- Crystal Stability Meter -->
-          <div class="hud-card hud-card-stability">
+          <div id="hud-card-stability" class="hud-card hud-card-stability">
             <div class="hud-water-header">
               <span class="hud-label">Crystal Stability</span>
               <span id="hud-stability-state" class="hud-match-pill is-matched">STABLE</span>
@@ -513,19 +523,20 @@
           </div>
 
           <!-- Desert Wind Indicator -->
-          <div id="hud-card-wind" class="hud-card hud-card-wind">
+          <div id="hud-card-wind" class="hud-card hud-card-wind is-inactive">
             <div class="hud-water-header">
               <span class="hud-label">Desert Wind</span>
               <span id="hud-wind-badge" class="hud-match-pill">CALM</span>
             </div>
             <div class="water-gauge">
               <div class="water-gauge-meta">
-                <span id="hud-wind-direction">• Calm</span>
+                <span id="hud-wind-direction">CALM</span>
                 <span id="hud-wind-strength">0%</span>
               </div>
               <div id="hud-wind-track" class="water-track" role="progressbar" aria-label="Desert wind strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div id="hud-wind-fill" class="wind-fill" style="width: 0%;"></div>
               </div>
+              <span id="hud-wind-substate" class="hud-objective">Inactive in Chamber 01</span>
             </div>
           </div>
         </section>
@@ -535,9 +546,15 @@
           <canvas id="gameCanvas" tabindex="0" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
             Your browser does not support the HTML5 Canvas element.
           </canvas>
-          <div id="wind-warning-toast" class="wind-warning-toast" role="status" aria-live="polite" hidden>
-            <span class="wind-warn-icon" aria-hidden="true">⚠</span>
-            <span id="wind-warning-text">Strong Desert Gust Approaching!</span>
+          <div id="notification-dock" class="notification-dock">
+            <div id="event-toast" class="event-toast" role="status" aria-live="polite" hidden>
+              <span id="event-toast-icon" class="wind-warn-icon" aria-hidden="true">◈</span>
+              <span id="event-toast-text">Chamber ready</span>
+            </div>
+            <div id="wind-warning-toast" class="wind-warning-toast" role="status" aria-live="polite" hidden>
+              <span class="wind-warn-icon" aria-hidden="true">⚠</span>
+              <span id="wind-warning-text">Strong Desert Gust Approaching!</span>
+            </div>
           </div>
           <span class="corner-accent corner-tl" aria-hidden="true"></span>
           <span class="corner-accent corner-tr" aria-hidden="true"></span>
@@ -584,6 +601,25 @@
               <p id="complete-summary" class="pause-subtitle">
                 Levels matched! Both clepsydra vessels reached harmonic equilibrium.
               </p>
+
+              <div id="complete-score-panel" class="complete-score-panel" aria-label="Final Level Score Breakdown">
+                <div class="score-line">
+                  <span>Objective Completion</span>
+                  <strong id="complete-score-objective">+100</strong>
+                </div>
+                <div class="score-line">
+                  <span>Crystal Balance Bonus</span>
+                  <strong id="complete-score-balance">+0</strong>
+                </div>
+                <div class="score-line">
+                  <span>Remaining Time Bonus</span>
+                  <strong id="complete-score-time">+0</strong>
+                </div>
+                <div class="score-line score-line-total">
+                  <span>Level Score</span>
+                  <strong id="complete-score-total">+100</strong>
+                </div>
+              </div>
 
               <div class="pause-actions">
                 <button type="button" id="btn-next-chamber" class="temple-btn temple-btn-primary" data-action="next-chamber">
@@ -668,6 +704,7 @@
   <script src="js/clepsydra.js" defer></script>
   <script src="js/balance.js" defer></script>
   <script src="js/wind.js" defer></script>
+  <script src="js/scoreManager.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>

@@ -47,8 +47,16 @@ const hudElements = {
   chamberName: document.getElementById('hud-chamber-name'),
   menuSelectedChamber: document.getElementById('menu-selected-chamber'),
   level: document.getElementById('hud-level'),
+  levelName: document.getElementById('hud-level-name'),
+  objectiveText: document.getElementById('hud-objective-text'),
+  progressPct: document.getElementById('hud-progress-pct'),
+  progressTrack: document.getElementById('hud-progress-track'),
+  progressFill: document.getElementById('hud-progress-fill'),
   score: document.getElementById('hud-score'),
+  levelScoreHint: document.getElementById('hud-level-score-hint'),
+  timerCard: document.getElementById('hud-card-timer'),
   timer: document.getElementById('hud-timer'),
+  timerStatus: document.getElementById('hud-timer-status'),
   waterLeftFill: document.getElementById('hud-water-left-fill'),
   waterLeftValue: document.getElementById('hud-water-left-value'),
   waterLeftTrack: document.getElementById('hud-water-left-track'),
@@ -60,6 +68,7 @@ const hudElements = {
   waterRightTarget: document.getElementById('hud-water-right-target'),
   waterRightMarker: document.getElementById('hud-water-right-marker'),
   matchStatus: document.getElementById('hud-match-status'),
+  stabilityCard: document.getElementById('hud-card-stability'),
   stabilityState: document.getElementById('hud-stability-state'),
   stabilityFill: document.getElementById('hud-stability-fill'),
   stabilityValue: document.getElementById('hud-stability-value'),
@@ -70,7 +79,8 @@ const hudElements = {
   windDirection: document.getElementById('hud-wind-direction'),
   windStrength: document.getElementById('hud-wind-strength'),
   windTrack: document.getElementById('hud-wind-track'),
-  windFill: document.getElementById('hud-wind-fill')
+  windFill: document.getElementById('hud-wind-fill'),
+  windSubstate: document.getElementById('hud-wind-substate')
 };
 
 // Settings DOM controls
@@ -98,12 +108,19 @@ const siphonToggleBtn = document.getElementById('btn-siphon-toggle');
 const dripStatusPill = document.getElementById('hud-drip-pill');
 const levelCompleteOverlay = document.getElementById('level-complete-overlay');
 const completeSummary = document.getElementById('complete-summary');
+const completeScoreObjective = document.getElementById('complete-score-objective');
+const completeScoreBalance = document.getElementById('complete-score-balance');
+const completeScoreTime = document.getElementById('complete-score-time');
+const completeScoreTotal = document.getElementById('complete-score-total');
 const nextChamberBtn = document.getElementById('btn-next-chamber');
 const crystalFailOverlay = document.getElementById('crystal-fail-overlay');
 const failKicker = document.getElementById('fail-kicker');
 const failTitle = document.getElementById('fail-title');
 const failSummary = document.getElementById('fail-summary');
 const failRestartBtn = document.getElementById('btn-fail-restart');
+const eventToast = document.getElementById('event-toast');
+const eventToastIcon = document.getElementById('event-toast-icon');
+const eventToastText = document.getElementById('event-toast-text');
 const windWarningToast = document.getElementById('wind-warning-toast');
 const windWarningText = document.getElementById('wind-warning-text');
 
@@ -116,6 +133,7 @@ const gameState = {
   isPaused: false,
   stateManager: null,
   collision: null,
+  scoreManager: null,
   lastCollision: null,
   width: 0,
   height: 0,
@@ -125,6 +143,9 @@ const gameState = {
   lastTimestamp: 0,
   elapsedTime: 0,
   level: 1,
+  levelName: 'Hall of First Flow',
+  objectiveText: 'Match A 50% & B 50% • Balance Crystal',
+  levelProgress: 0,
   maxLevels: 5,
   score: 0,
   remainingSeconds: 150,
@@ -138,8 +159,11 @@ const gameState = {
   wind: null,
   isFailed: false,
   failureReason: '',
+  lastMatchStatus: '',
   lastStabilityLevel: 'stable',
   lastWindPhase: 'calm',
+  activeNotification: null,
+  notificationHistory: [],
   completionRevealTimer: -1,
   failRevealTimer: -1,
   pointerTilt: 0,
@@ -269,6 +293,11 @@ function formatTimerSeconds(totalSeconds) {
 function loadLevel(levelNumber, options = {}) {
   const chamber = CHAMBERS.find((c) => c.id === levelNumber) || CHAMBERS[0];
   gameState.level = chamber.id;
+  gameState.levelName = chamber.name;
+  const tLeftPct = Math.round((chamber.targetLeft ?? 0.5) * 100);
+  const tRightPct = Math.round((chamber.targetRight ?? 0.5) * 100);
+  gameState.objectiveText = `Match A ${tLeftPct}% & B ${tRightPct}% • Balance Crystal`;
+  gameState.levelProgress = 0;
   gameState.remainingSeconds = Math.max(10, chamber.durationSeconds || 150);
   gameState.timerText = formatTimerSeconds(gameState.remainingSeconds);
   gameState.vessels.left = chamber.leftWater;
@@ -288,6 +317,17 @@ function loadLevel(levelNumber, options = {}) {
 
   if (gameState.collision) {
     gameState.collision.reset();
+  }
+
+  if (gameState.scoreManager) {
+    if (options.resetScore) {
+      gameState.scoreManager.resetTotal();
+    } else {
+      gameState.scoreManager.resetAttempt();
+    }
+    gameState.score = gameState.scoreManager.totalScore;
+  } else if (options.resetScore) {
+    gameState.score = 0;
   }
 
   if (gameState.stateManager) {
@@ -318,15 +358,13 @@ function loadLevel(levelNumber, options = {}) {
   gameState.isFailed = false;
   gameState.failureReason = '';
   gameState.lastCollision = null;
+  gameState.lastMatchStatus = '';
   gameState.lastStabilityLevel = 'stable';
   gameState.lastWindPhase = gameState.wind ? gameState.wind.phase : 'calm';
+  clearGameplayNotification();
   gameState.completionRevealTimer = -1;
   gameState.failRevealTimer = -1;
   gameState.pointerTilt = 0;
-
-  if (options.resetScore) {
-    gameState.score = 0;
-  }
 
   showLevelCompleteModal(false);
   showCrystalFailModal(false);
@@ -356,6 +394,84 @@ function selectChamber(levelNumber) {
 }
 
 /**
+ * Computes player progress (0..100%) through the active chamber from actual game state.
+ */
+function computeLevelProgress() {
+  if (!gameState.clepsydra) {
+    return 0;
+  }
+  const snap = gameState.clepsydra.getSnapshot();
+  if (snap.isCompleted && snap.gate && snap.gate.openProgress >= 0.99) {
+    return 100;
+  }
+
+  const diffA = Math.abs(snap.leftRatio - snap.vesselA.targetLevel);
+  const diffB = Math.abs(snap.rightRatio - snap.vesselB.targetLevel);
+  const tol = snap.tolerance || 0.03;
+
+  const scoreFor = (diff, initialGap) => {
+    if (diff <= tol) return 1;
+    const effectiveSpan = Math.max(0.05, initialGap - tol);
+    return Math.max(0, 1 - (diff - tol) / effectiveSpan);
+  };
+
+  const cfg = gameState.clepsydra.lastChamberConfig || {};
+  const initGapA = Math.abs((cfg.leftWater ?? 0.25) - snap.vesselA.targetLevel);
+  const initGapB = Math.abs((cfg.rightWater ?? 0.25) - snap.vesselB.targetLevel);
+
+  const ratioA = scoreFor(diffA, initGapA);
+  const ratioB = scoreFor(diffB, initGapB);
+  const gateOpen = snap.gate ? snap.gate.openProgress : 0;
+
+  return Math.max(0, Math.min(100, Math.round((ratioA * 0.4 + ratioB * 0.4 + gateOpen * 0.2) * 100)));
+}
+
+/**
+ * Displays a smooth animated gameplay notification banner on top of the canvas stage.
+ */
+function showGameplayNotification(message, tone = 'info', icon = '◈', duration = 2.6) {
+  if (!message) return;
+
+  gameState.activeNotification = {
+    message,
+    tone,
+    icon,
+    remaining: duration
+  };
+  gameState.notificationHistory.push({ message, tone, level: gameState.level });
+  if (gameState.notificationHistory.length > 24) {
+    gameState.notificationHistory.shift();
+  }
+
+  syncNotificationUI();
+}
+
+function clearGameplayNotification() {
+  gameState.activeNotification = null;
+  syncNotificationUI();
+}
+
+function syncNotificationUI() {
+  if (!eventToast || !eventToastText) {
+    return;
+  }
+  const active = gameState.activeNotification;
+  const visible = Boolean(active && gameState.activeScreen === 'gameplay' && !gameState.isPaused);
+  eventToast.hidden = !visible;
+  eventToast.classList.remove('is-low', 'is-high', 'is-success', 'is-warning', 'is-danger');
+
+  if (visible) {
+    eventToastText.textContent = active.message;
+    if (eventToastIcon) {
+      eventToastIcon.textContent = active.icon || '◈';
+    }
+    if (active.tone && active.tone !== 'info') {
+      eventToast.classList.add(`is-${active.tone}`);
+    }
+  }
+}
+
+/**
  * Synchronizes HUD display elements with current gameState values.
  */
 function syncHudDisplay() {
@@ -365,12 +481,49 @@ function syncHudDisplay() {
     hudElements.level.textContent = `${lvl} / ${max}`;
   }
 
+  if (hudElements.levelName) {
+    hudElements.levelName.textContent = gameState.levelName;
+  }
+
+  if (hudElements.objectiveText) {
+    hudElements.objectiveText.textContent = gameState.objectiveText;
+  }
+
+  gameState.levelProgress = computeLevelProgress();
+  if (hudElements.progressPct) {
+    hudElements.progressPct.textContent = `${gameState.levelProgress}%`;
+    hudElements.progressPct.classList.toggle('is-matched', gameState.levelProgress >= 100);
+  }
+  if (hudElements.progressFill) {
+    hudElements.progressFill.style.width = `${gameState.levelProgress}%`;
+  }
+  if (hudElements.progressTrack) {
+    hudElements.progressTrack.setAttribute('aria-valuenow', String(gameState.levelProgress));
+  }
+
   if (hudElements.score) {
     hudElements.score.textContent = String(gameState.score).padStart(4, '0');
   }
 
+  if (hudElements.levelScoreHint) {
+    const lvlScore = gameState.scoreManager ? gameState.scoreManager.currentLevelScore : 0;
+    hudElements.levelScoreHint.textContent = `Chamber: +${lvlScore} pts`;
+  }
+
   if (hudElements.timer) {
     hudElements.timer.textContent = gameState.timerText;
+  }
+
+  const lowTime = gameState.remainingSeconds <= 30 && gameState.remainingSeconds > 0 && !gameState.isFailed;
+  if (hudElements.timerCard) {
+    hudElements.timerCard.classList.toggle('is-low-time', lowTime);
+  }
+  if (hudElements.timerStatus) {
+    hudElements.timerStatus.textContent = gameState.isPaused
+      ? 'Timer Paused'
+      : lowTime
+        ? 'Hurry — Low Sands!'
+        : 'Chamber Sands';
   }
 
   const snapshot = gameState.clepsydra ? gameState.clepsydra.getSnapshot() : null;
@@ -494,6 +647,11 @@ function syncStabilityUI() {
       hudElements.stabilityState.classList.add('is-high');
     }
   }
+
+  if (hudElements.stabilityCard) {
+    hudElements.stabilityCard.classList.toggle('is-warning', stability.level === 'warning' && !snap.hasFallen);
+    hudElements.stabilityCard.classList.toggle('is-critical', stability.level === 'critical' || snap.hasFallen);
+  }
 }
 
 /**
@@ -531,8 +689,19 @@ function syncWindUI() {
   }
 
   if (hudElements.windCard) {
+    hudElements.windCard.classList.toggle('is-inactive', !snap.enabled);
     hudElements.windCard.classList.toggle('is-warning', snap.phase === 'warning');
     hudElements.windCard.classList.toggle('is-gust', snap.phase === 'gust');
+  }
+
+  if (hudElements.windSubstate) {
+    hudElements.windSubstate.textContent = !snap.enabled
+      ? `Inactive in Chamber ${String(gameState.level).padStart(2, '0')}`
+      : snap.phase === 'gust'
+        ? 'Active Strong Gust!'
+        : snap.phase === 'warning'
+          ? 'Strong Gust Approaching'
+          : 'Active Desert Breeze';
   }
 
   if (hudElements.windBadge) {
@@ -617,6 +786,38 @@ function showLevelCompleteModal(visible) {
 
   levelCompleteOverlay.hidden = !visible;
   if (visible && gameState.clepsydra) {
+    let breakdown = {
+      objectivePoints: 100,
+      balanceBonus: 0,
+      timeBonus: 0,
+      levelTotal: 100,
+      totalScore: gameState.score
+    };
+
+    if (gameState.scoreManager) {
+      breakdown = gameState.scoreManager.finalizeLevelCompletion({
+        remainingSeconds: gameState.remainingSeconds,
+        hasFallen: gameState.isFailed
+      });
+      gameState.score = breakdown.totalScore;
+      syncHudDisplay();
+    }
+
+    if (completeScoreObjective) {
+      completeScoreObjective.textContent = `+${breakdown.objectivePoints}`;
+    }
+    if (completeScoreBalance) {
+      completeScoreBalance.textContent = `+${breakdown.balanceBonus}`;
+    }
+    if (completeScoreTime) {
+      completeScoreTime.textContent = `+${breakdown.timeBonus}`;
+    }
+    if (completeScoreTotal) {
+      completeScoreTotal.textContent = `+${breakdown.levelTotal} (Total ${breakdown.totalScore})`;
+    }
+
+    showGameplayNotification('Level completed!', 'success', '✦', 3.5);
+
     const snap = gameState.clepsydra.getSnapshot();
     if (completeSummary) {
       completeSummary.textContent =
@@ -642,7 +843,13 @@ function triggerLevelWin() {
     return false;
   }
 
-  gameState.score += 100;
+  if (gameState.scoreManager) {
+    gameState.scoreManager.awardObjectiveUnlock();
+    gameState.score = gameState.scoreManager.totalScore;
+  } else {
+    gameState.score += 100;
+  }
+
   if (gameState.clepsydra) {
     gameState.clepsydra.setDripActive(false);
   }
@@ -651,6 +858,7 @@ function triggerLevelWin() {
   syncSiphonUI();
   syncWindUI();
   gameState.interactionBanner = 'Levels matched! Ancient gate unlocked!';
+  showGameplayNotification('Gate unlocked! Ancient temple seal opening', 'success', '⛩', 2.4);
   gameState.pulses.push({
     x: 1045,
     y: 382,
@@ -918,7 +1126,9 @@ function setPaused(paused) {
     gameController.resetInputs();
   }
 
+  syncHudDisplay();
   syncWindUI();
+  syncNotificationUI();
 
   if (gameState.isPaused && resumeBtn) {
     resumeBtn.focus({ preventScroll: true });
@@ -1252,6 +1462,14 @@ function update(deltaTime) {
 
   gameState.elapsedTime += safeDelta;
 
+  // Age active event notification banner
+  if (gameState.activeNotification && gameState.activeScreen === 'gameplay' && !gameState.isPaused) {
+    gameState.activeNotification.remaining -= safeDelta;
+    if (gameState.activeNotification.remaining <= 0) {
+      clearGameplayNotification();
+    }
+  }
+
   // Age and clean up active click/activation pulse rings
   for (let i = gameState.pulses.length - 1; i >= 0; i--) {
     gameState.pulses[i].age += safeDelta;
@@ -1286,7 +1504,10 @@ function update(deltaTime) {
   // Advance water-drip, siphon, matching check, and gate opening only during active gameplay
   if (gameState.activeScreen === 'gameplay' && gameState.clepsydra && !gameState.isFailed) {
     const simResult = gameState.clepsydra.update(safeDelta, gameState.isPaused);
-    if (simResult.waterChanged) {
+    const matchStatus = simResult.match ? simResult.match.status : '';
+    const matchChanged = matchStatus !== gameState.lastMatchStatus;
+
+    if (simResult.waterChanged || matchChanged || simResult.unlockedNow) {
       const snap = gameState.clepsydra.getSnapshot();
       gameState.vessels.left = snap.leftRatio;
       gameState.vessels.right = snap.rightRatio;
@@ -1295,7 +1516,24 @@ function update(deltaTime) {
     if (simResult.splashed && window.TempleAudio) {
       window.TempleAudio.playChime('droplet');
     }
+
+    if (matchStatus && matchChanged && !simResult.unlockedNow && !gateUnlocked) {
+      if (matchStatus === 'too_low') {
+        showGameplayNotification('Water level too low', 'low', '💧', 2.2);
+      } else if (matchStatus === 'too_high') {
+        showGameplayNotification('Water level too high', 'high', '⚠', 2.5);
+      } else if (matchStatus === 'matched') {
+        showGameplayNotification('Water levels matched!', 'success', '✦', 2.2);
+      }
+    }
+    gameState.lastMatchStatus = matchStatus;
+
     if (simResult.unlockedNow) {
+      gameState.notificationHistory.push({
+        message: 'Water levels matched!',
+        tone: 'success',
+        level: gameState.level
+      });
       triggerLevelWin();
     }
   }
@@ -1315,10 +1553,16 @@ function update(deltaTime) {
         if (
           windSnap.enabled &&
           windSnap.phase === 'warning' &&
-          gameState.lastWindPhase !== 'warning' &&
-          window.TempleAudio
+          gameState.lastWindPhase !== 'warning'
         ) {
-          window.TempleAudio.playChime('warning');
+          gameState.notificationHistory.push({
+            message: 'Strong wind approaching',
+            tone: 'warning',
+            level: gameState.level
+          });
+          if (window.TempleAudio) {
+            window.TempleAudio.playChime('warning');
+          }
         }
         gameState.lastWindPhase = windSnap.phase;
       }
@@ -1337,16 +1581,26 @@ function update(deltaTime) {
     }
 
     if (!gameState.isPaused) {
+      if (gameState.scoreManager && !isLocked && !gameState.isFailed) {
+        gameState.scoreManager.recordStabilitySample(
+          safeDelta,
+          balResult.stability.stabilityPercent,
+          balResult.hasFallen
+        );
+      }
       syncStabilityUI();
 
-      // Play warning audio once when entering CRITICAL stability
-      if (
-        !balResult.hasFallen &&
-        balResult.stability.level === 'critical' &&
-        gameState.lastStabilityLevel !== 'critical' &&
-        window.TempleAudio
-      ) {
-        window.TempleAudio.playChime('warning');
+      // Notify once when entering crystal WARNING or CRITICAL state
+      if (!balResult.hasFallen) {
+        const sLevel = balResult.stability.level;
+        if (sLevel === 'warning' && gameState.lastStabilityLevel === 'stable') {
+          showGameplayNotification('Crystal stability warning!', 'warning', '◇', 2.4);
+        } else if (sLevel === 'critical' && gameState.lastStabilityLevel !== 'critical') {
+          showGameplayNotification('Crystal stability warning — critical danger!', 'danger', '⚠', 2.6);
+          if (window.TempleAudio) {
+            window.TempleAudio.playChime('warning');
+          }
+        }
       }
       gameState.lastStabilityLevel = balResult.stability.level;
 
@@ -1469,6 +1723,10 @@ function initGame() {
     );
   }
 
+  if (window.ScoreSystem) {
+    gameState.scoreManager = new window.ScoreSystem.ScoreManager({ initialScore: 0 });
+  }
+
   syncSettingsUI(false);
   loadLevel(1, { unpause: false });
   syncDripUI();
@@ -1545,7 +1803,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 12 collision detection & game-state management initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 13 HUD, timer, scoring, and gameplay feedback initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);
