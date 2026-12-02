@@ -8,13 +8,13 @@
 
 const SETTINGS_STORAGE_KEY = 'glyph_clepsydra_settings_v1';
 
-// Chamber catalog for Level Select and Two-Node Clepsydra configuration
+// Chamber catalog for Level Select, Clepsydra configuration, and drip/siphon rates
 const CHAMBERS = [
-  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.65, rightWater: 0.35, targetWater: 0.50 },
-  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.50, rightWater: 0.50, targetWater: 0.50 },
-  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.80, rightWater: 0.20, targetWater: 0.50 },
-  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.40, rightWater: 0.70, targetWater: 0.55 },
-  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.25, rightWater: 0.75, targetWater: 0.50 }
+  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.65, rightWater: 0.35, targetWater: 0.50, dripRate: 4.5, dropInterval: 0.42, siphonSpeed: 8.5 },
+  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.50, rightWater: 0.50, targetWater: 0.50, dripRate: 5.0, dropInterval: 0.38, siphonSpeed: 9.0 },
+  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.80, rightWater: 0.20, targetWater: 0.50, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0 },
+  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.40, rightWater: 0.70, targetWater: 0.55, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5 },
+  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.25, rightWater: 0.75, targetWater: 0.50, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0 }
 ];
 
 const DEFAULT_SETTINGS = {
@@ -77,6 +77,8 @@ const exitStayBtn = document.getElementById('btn-exit-stay');
 const pauseOverlay = document.getElementById('pause-overlay');
 const pauseBtn = document.getElementById('btn-pause');
 const resumeBtn = document.getElementById('btn-resume');
+const dripToggleBtn = document.getElementById('btn-drip-toggle');
+const dripStatusPill = document.getElementById('hud-drip-pill');
 
 let gameController = null;
 
@@ -243,6 +245,7 @@ function selectChamber(levelNumber) {
   }
 
   syncHudDisplay();
+  syncDripUI();
 }
 
 /**
@@ -281,6 +284,66 @@ function syncHudDisplay() {
     if (hudElements.waterRightTrack) {
       hudElements.waterRightTrack.setAttribute('aria-valuenow', String(rightPct));
     }
+  }
+}
+
+/**
+ * Updates header Drip button and status pill to reflect active/stopped state.
+ */
+function syncDripUI() {
+  const active = Boolean(gameState.clepsydra && gameState.clepsydra.dripper.isActive);
+
+  if (dripToggleBtn) {
+    dripToggleBtn.textContent = active ? '⏹ Stop Drip' : '💧 Start Drip';
+    dripToggleBtn.setAttribute('aria-pressed', String(active));
+    dripToggleBtn.classList.toggle('nav-chip-active', active);
+  }
+
+  if (dripStatusPill) {
+    dripStatusPill.classList.toggle('is-active', active);
+    dripStatusPill.innerHTML = `<span class="pulse-dot" aria-hidden="true"></span>${active ? 'Drip: Active' : 'Drip: Stopped'}`;
+  }
+}
+
+/**
+ * Starts or stops the water-drip & siphon mechanism cleanly.
+ */
+function toggleWaterDrip() {
+  if (!gameState.clepsydra) {
+    return;
+  }
+
+  const isNowActive = gameState.clepsydra.toggleDrip();
+  syncDripUI();
+
+  gameState.interactionBanner = isNowActive
+    ? 'Drip Mechanism Active — Water droplets entering Vessel A & flowing through Siphon'
+    : 'Drip Mechanism Stopped — Water levels held steady';
+
+  if (window.TempleAudio) {
+    window.TempleAudio.playChime(isNowActive ? 'confirm' : 'back');
+  }
+}
+
+/**
+ * Resets the current chamber's water levels, droplets, and drip state.
+ */
+function restartChamber() {
+  if (gameState.clepsydra) {
+    gameState.clepsydra.reset();
+    const snap = gameState.clepsydra.getSnapshot();
+    gameState.vessels.left = snap.leftRatio;
+    gameState.vessels.right = snap.rightRatio;
+  }
+
+  gameState.pulses = [];
+  setPaused(false);
+  syncHudDisplay();
+  syncDripUI();
+  gameState.interactionBanner = 'Chamber Restarted — Click Drip Spout or Vessel A (Space / F) to start flow';
+
+  if (window.TempleAudio) {
+    window.TempleAudio.playChime('back');
   }
 }
 
@@ -341,6 +404,11 @@ function activateChamberObject(objectId, pulseX, pulseY) {
     maxRadius: 72
   });
 
+  if (obj.id === 'drip-spout' || obj.id === 'vessel-left') {
+    toggleWaterDrip();
+    return;
+  }
+
   updateInteractionBanner(obj, 'Activated');
   if (window.TempleAudio) {
     window.TempleAudio.playChime('confirm');
@@ -395,6 +463,10 @@ function showScreen(targetKey) {
   }
 
   if (targetKey === 'menu') {
+    if (gameState.clepsydra) {
+      gameState.clepsydra.setDripActive(false);
+      syncDripUI();
+    }
     setPaused(false);
   }
 
@@ -474,6 +546,16 @@ function bindEventListeners() {
       case 'resume-game':
         if (window.TempleAudio) window.TempleAudio.playChime('confirm');
         setPaused(false);
+        break;
+      case 'toggle-drip':
+        if (gameState.activeScreen === 'gameplay' && !gameState.isPaused) {
+          toggleWaterDrip();
+        }
+        break;
+      case 'restart-chamber':
+        if (gameState.activeScreen === 'gameplay') {
+          restartChamber();
+        }
         break;
       case 'level-select':
         if (window.TempleAudio) window.TempleAudio.playChime('click');
@@ -635,6 +717,20 @@ function update(deltaTime) {
       gameState.pulses.splice(i, 1);
     }
   }
+
+  // Advance water-drip and siphon simulation only during active gameplay
+  if (gameState.activeScreen === 'gameplay' && gameState.clepsydra) {
+    const simResult = gameState.clepsydra.update(safeDelta, gameState.isPaused);
+    if (simResult.waterChanged) {
+      const snap = gameState.clepsydra.getSnapshot();
+      gameState.vessels.left = snap.leftRatio;
+      gameState.vessels.right = snap.rightRatio;
+      syncHudDisplay();
+    }
+    if (simResult.splashed && window.TempleAudio) {
+      window.TempleAudio.playChime('droplet');
+    }
+  }
 }
 
 /**
@@ -707,6 +803,7 @@ function initGame() {
 
   syncSettingsUI(false);
   selectChamber(1);
+  syncDripUI();
   bindEventListeners();
 
   // Initialize keyboard & mouse control system
@@ -725,6 +822,7 @@ function initGame() {
         if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
         setPaused(!gameState.isPaused);
       },
+      onToggleFlow: toggleWaterDrip,
       onHoverChange: (hoveredId) => {
         gameState.hoveredObjectId = hoveredId;
         const targetObj = hoveredId ? getObjectById(hoveredId) : getObjectById(gameState.selectedObjectId);
@@ -758,7 +856,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 4 keyboard & mouse controls initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 7 water-drip & siphon mechanics initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

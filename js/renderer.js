@@ -16,9 +16,20 @@
   // Interactive chamber element hitboxes in virtual stage coordinates (1200x640)
   const INTERACTIVE_OBJECTS = [
     {
+      id: 'drip-spout',
+      name: 'Drip Spout',
+      hint: 'Click or press Space / F to start or stop water dripping',
+      x: 96,
+      y: 196,
+      w: 98,
+      h: 82,
+      centerX: 145,
+      centerY: 238
+    },
+    {
       id: 'vessel-left',
       name: 'Vessel A',
-      hint: 'Click or press Space to inspect Clepsydra Vessel A',
+      hint: 'Click or press Space / F to start or stop dripping into Vessel A',
       x: 84,
       y: 288,
       w: 122,
@@ -335,9 +346,15 @@
    * Draws the ancient bronze-and-sandstone siphon pipe connecting Vessel A and Vessel B,
    * plus the temple's floor aqueduct link toward the Ancient Gate.
    */
-  function drawSiphonConduits(ctx, siphon, time) {
+  function drawSiphonConduits(ctx, siphon, isDripActive, time) {
     ctx.save();
-    const conduitGlow = 0.5 + Math.sin(time * 2.0) * 0.16;
+    const flowRate = siphon ? siphon.flowRate : 0;
+    const isFlowing = Math.abs(flowRate) > 0.01;
+    const conduitGlow = isFlowing
+      ? 0.72 + Math.sin(time * 4.5) * 0.18
+      : isDripActive
+        ? 0.48 + Math.sin(time * 2.0) * 0.12
+        : 0.28;
 
     // 1. Stone floor trench housing the Vessel A <-> Vessel B siphon pipe
     const trenchLeft = 175;
@@ -392,17 +409,19 @@
     ctx.save();
     ctx.strokeStyle = `rgba(56, 189, 248, ${conduitGlow})`;
     ctx.shadowColor = PALETTE.blueCore;
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 3;
+    ctx.shadowBlur = isFlowing ? 14 : 7;
+    ctx.lineWidth = isFlowing ? 4 : 2.6;
     ctx.stroke();
 
-    // Animated idle cyan energy dash gliding gently along the pipe
-    ctx.strokeStyle = 'rgba(155, 231, 255, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([16, 44]);
-    ctx.lineDashOffset = -time * 28;
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // Animated directional cyan water dashes when siphon is actively transferring
+    if (isFlowing) {
+      ctx.strokeStyle = 'rgba(224, 247, 255, 0.92)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([14, 24]);
+      ctx.lineDashOffset = -(siphon ? siphon.flowPhase : 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
 
     // 3. Connection port flange collars at Vessel A and Vessel B
@@ -440,15 +459,20 @@
     ctx.font = '600 11px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const netText = 'SIPHON NETWORK: VESSEL A ⟷ VESSEL B';
+    let netText = 'SIPHON: STANDBY (A ⟷ B)';
+    if (isFlowing) {
+      netText = flowRate > 0 ? 'SIPHON: FLOWING A → B' : 'SIPHON: FLOWING B → A';
+    } else if (isDripActive) {
+      netText = 'SIPHON: EQUILIBRIUM (A ⟷ B)';
+    }
     const netW = ctx.measureText(netText).width + 24;
     traceRoundedRect(ctx, 495 - netW / 2, STAGE_HEIGHT - 44, netW, 22, 11);
     ctx.fillStyle = 'rgba(18, 12, 8, 0.88)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+    ctx.strokeStyle = isFlowing ? 'rgba(140, 228, 255, 0.72)' : 'rgba(56, 189, 248, 0.42)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = PALETTE.blueBright;
+    ctx.fillStyle = isFlowing ? '#e0f7ff' : PALETTE.blueBright;
     ctx.fillText(netText, 495, STAGE_HEIGHT - 32.5);
 
     ctx.restore();
@@ -457,7 +481,7 @@
   /**
    * Draws middle-ground temple pillars, carved frieze, reserved station pads, and stone floor.
    */
-  function drawChamberArchitecture(ctx, siphon, time) {
+  function drawChamberArchitecture(ctx, siphon, isDripActive, time) {
     // 1. Background recessed arches and wall glyphs
     drawBackgroundAlcoves(ctx, time);
 
@@ -563,7 +587,7 @@
     }
 
     // 6. Siphon conduits and glowing floor aqueduct channel
-    drawSiphonConduits(ctx, siphon, time);
+    drawSiphonConduits(ctx, siphon, isDripActive, time);
   }
 
   /**
@@ -718,6 +742,7 @@
     const waterH = usableH * fillRatio;
     const waterTopY = winY + winH - 4 - waterH;
     const wavePhaseOffset = isVariantA ? 0.4 : 2.5;
+    const waveAmp = 2.6 + (vessel.surfaceAgitation || 0) * 2.2;
 
     // Glowing cyan/blue water body
     const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, winY + winH);
@@ -731,7 +756,7 @@
     ctx.moveTo(winX, winY + winH);
     ctx.lineTo(winX, waterTopY);
     for (let dx = 0; dx <= winW; dx += 5) {
-      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * 2.8;
+      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * waveAmp;
       ctx.lineTo(winX + dx, waterTopY + wave);
     }
     ctx.lineTo(winX + winW, winY + winH);
@@ -745,7 +770,7 @@
     ctx.shadowBlur = 8;
     ctx.beginPath();
     for (let dx = 0; dx <= winW; dx += 5) {
-      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * 2.8;
+      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * waveAmp;
       if (dx === 0) ctx.moveTo(winX + dx, waterTopY + wave);
       else ctx.lineTo(winX + dx, waterTopY + wave);
     }
@@ -1399,6 +1424,153 @@
   }
 
   /**
+   * Draws the overhead sandstone & bronze drip spout above Vessel A with active/inactive state.
+   */
+  function drawDripSpout(ctx, dripper, time) {
+    if (!dripper) {
+      return;
+    }
+
+    ctx.save();
+    const x = dripper.x;
+    const nozzleY = dripper.y;
+    const isActive = dripper.isActive;
+
+    // Horizontal stone aqueduct arm extending from left pillar
+    ctx.fillStyle = PALETTE.sandMid;
+    ctx.fillRect(68, nozzleY - 46, x - 56, 20);
+    ctx.strokeStyle = PALETTE.goldMid;
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(68, nozzleY - 46, x - 56, 20);
+
+    // Downward bronze nozzle housing
+    ctx.fillStyle = PALETTE.goldDark;
+    ctx.beginPath();
+    ctx.moveTo(x - 16, nozzleY - 26);
+    ctx.lineTo(x + 16, nozzleY - 26);
+    ctx.lineTo(x + 8, nozzleY);
+    ctx.lineTo(x - 8, nozzleY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.goldBright;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Active / Inactive valve jewel on spout housing
+    const jewelY = nozzleY - 14;
+    if (isActive) {
+      const pulse = 0.75 + 0.25 * Math.sin(time * 5);
+      const glow = ctx.createRadialGradient(x, jewelY, 2, x, jewelY, 22);
+      glow.addColorStop(0, `rgba(56, 189, 248, ${0.55 * pulse})`);
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, jewelY, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.blueBright;
+    } else {
+      ctx.fillStyle = '#6b4e35';
+    }
+    ctx.beginPath();
+    ctx.arc(x, jewelY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pending pendant droplet forming at nozzle tip while active
+    if (isActive && dripper.nozzleCharge > 0.15) {
+      const r = 1.8 + dripper.nozzleCharge * 2.8;
+      ctx.fillStyle = PALETTE.blueBright;
+      ctx.shadowColor = PALETTE.blueCore;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(x, nozzleY + r, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Compact Active / Stopped badge beside spout
+    const badgeText = isActive ? 'DRIP: ACTIVE' : 'DRIP: STOPPED';
+    ctx.font = '700 10px "Segoe UI", sans-serif';
+    const bw = ctx.measureText(badgeText).width + 18;
+    const bx = x + 22;
+    const by = nozzleY - 26;
+    traceRoundedRect(ctx, bx, by, bw, 20, 10);
+    ctx.fillStyle = isActive ? 'rgba(11, 79, 108, 0.88)' : 'rgba(28, 19, 13, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = isActive ? PALETTE.blueCore : 'rgba(212, 166, 74, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = isActive ? '#e0f7ff' : PALETTE.sandHighlight;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeText, bx + bw / 2, by + 10.5);
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws individual falling glowing cyan water droplets.
+   */
+  function drawDroplets(ctx, droplets) {
+    if (!droplets || droplets.length === 0) {
+      return;
+    }
+
+    ctx.save();
+    for (let i = 0; i < droplets.length; i++) {
+      const d = droplets[i];
+      ctx.globalAlpha = d.alpha;
+      ctx.shadowColor = PALETTE.blueCore;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = PALETTE.blueBright;
+
+      // Teardrop silhouette
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - d.radius * 1.8);
+      ctx.quadraticCurveTo(d.x + d.radius * 1.15, d.y, d.x, d.y + d.radius);
+      ctx.quadraticCurveTo(d.x - d.radius * 1.15, d.y, d.x, d.y - d.radius * 1.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draws surface splash ripples and micro-droplets on droplet impact.
+   */
+  function drawSplashes(ctx, splashes) {
+    if (!splashes || splashes.length === 0) {
+      return;
+    }
+
+    ctx.save();
+    for (let i = 0; i < splashes.length; i++) {
+      const s = splashes[i];
+      const progress = s.age / s.duration;
+      const alpha = Math.max(0, 1 - progress);
+
+      // Expanding surface ripple ellipse
+      ctx.strokeStyle = `rgba(224, 247, 255, ${alpha * 0.9})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, 6 + progress * 22, 2 + progress * 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Arcing splash micro-drops
+      ctx.fillStyle = `rgba(155, 231, 255, ${alpha})`;
+      for (let p = 0; p < s.particles.length; p++) {
+        const part = s.particles[p];
+        const px = s.x + part.vx * s.age;
+        const py = s.y + part.vy * s.age + 180 * s.age * s.age;
+        ctx.beginPath();
+        ctx.arc(px, py, part.size * (1 - progress * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
    * Main scene render entry point called every animation frame.
    */
   function renderScene(ctx, state) {
@@ -1417,7 +1589,7 @@
       interactionBanner
     } = state;
 
-    // Resolve Vessel A, Vessel B, and Siphon from ClepsydraSystem (or fallback snapshot)
+    // Resolve Vessel A, Vessel B, Dripper, Siphon, Droplets, and Splashes
     const network = clepsydra ? clepsydra.getSnapshot() : null;
     const vesselA = network
       ? network.vesselA
@@ -1426,6 +1598,10 @@
       ? network.vesselB
       : { x: 845, baseY: FLOOR_Y, width: 96, height: 184, code: 'B', label: 'Vessel B', variant: 'monolith', waterLevel: vessels.right, targetLevel: 0.5 };
     const siphon = network ? network.siphon : null;
+    const dripper = network ? network.dripper : null;
+    const droplets = network ? network.droplets : [];
+    const splashes = network ? network.splashes : [];
+    const isDripActive = network ? network.isDripActive : false;
 
     // 1. Draw full-bleed sandstone backdrop and floating dust motes
     drawTempleBackdrop(ctx, width, height, elapsedTime);
@@ -1443,10 +1619,14 @@
     ctx.scale(scale, scale);
 
     // 3. Draw temple architecture, stone floor, and siphon connection
-    drawChamberArchitecture(ctx, siphon, elapsedTime);
+    drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
 
-    // 4. Draw Vessel A, Vessel B, and all other chamber elements
+    // 4. Draw Vessel A, Vessel B, Drip Spout, falling droplets, splashes, and chamber elements
     drawWaterVessel(ctx, vesselA, elapsedTime);
+    drawDripSpout(ctx, dripper, elapsedTime);
+    drawDroplets(ctx, droplets);
+    drawSplashes(ctx, splashes);
+
     drawTiltingBeam(ctx, 335, elapsedTime);
     drawObelisk(ctx, 515, elapsedTime);
     drawFragileCrystal(ctx, 680, elapsedTime);

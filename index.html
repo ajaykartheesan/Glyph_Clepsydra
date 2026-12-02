@@ -256,8 +256,8 @@
                 <kbd>Space</kbd> <span class="key-or">or</span> <kbd>Enter</kbd>
               </div>
               <div class="control-copy">
-                <strong>Activate Interaction</strong>
-                <span>Trigger a glyph pulse on the currently selected chamber element.</span>
+                <strong>Activate / Toggle Drip</strong>
+                <span>Trigger element focus or start/stop dripping on Vessel A &amp; Spout.</span>
               </div>
             </div>
 
@@ -267,17 +267,17 @@
               </div>
               <div class="control-copy">
                 <strong>Direct Canvas Control</strong>
-                <span>Hover any object to highlight it; click to select and activate it.</span>
+                <span>Hover to highlight; click the Drip Spout or Vessel A to start/stop flow.</span>
               </div>
             </div>
 
             <div class="control-item control-item-wide">
               <div class="keycap-group" aria-hidden="true">
-                <kbd>Esc</kbd> <span class="key-or">or</span> <kbd>P</kbd>
+                <kbd>F</kbd> <span class="key-or">•</span> <kbd>Esc</kbd> <span class="key-or">or</span> <kbd>P</kbd>
               </div>
               <div class="control-copy">
-                <strong>Pause / Return</strong>
-                <span>Pause or resume during gameplay, or return to the previous menu screen.</span>
+                <strong>Flow Shortcut &amp; Pause</strong>
+                <span>Press F anytime during gameplay to toggle dripping; Esc or P pauses/resumes.</span>
               </div>
             </div>
           </div>
@@ -414,10 +414,16 @@
           </div>
 
           <div class="header-meta header-actions">
-            <span class="chamber-pill">
+            <span id="hud-drip-pill" class="chamber-pill">
               <span class="pulse-dot" aria-hidden="true"></span>
-              Visual Preview
+              Drip: Stopped
             </span>
+            <button type="button" id="btn-drip-toggle" class="nav-chip-btn" data-action="toggle-drip" aria-pressed="false" aria-label="Start or Stop Water Dripping">
+              💧 Start Drip
+            </button>
+            <button type="button" id="btn-restart" class="nav-chip-btn" data-action="restart-chamber" aria-label="Restart Chamber Water Levels">
+              ↺ Restart
+            </button>
             <button type="button" id="btn-pause" class="nav-chip-btn" data-action="toggle-pause" aria-label="Pause Game">
               ⏸ Pause
             </button>
@@ -504,6 +510,10 @@
                   <span class="btn-icon" aria-hidden="true">▶</span>
                   <span class="btn-text">RESUME</span>
                 </button>
+                <button type="button" id="btn-pause-restart" class="temple-btn" data-action="restart-chamber">
+                  <span class="btn-icon" aria-hidden="true">↺</span>
+                  <span class="btn-text">RESTART CHAMBER</span>
+                </button>
                 <button type="button" class="temple-btn" data-action="how-to-play">
                   <span class="btn-icon" aria-hidden="true">✦</span>
                   <span class="btn-text">HOW TO PLAY</span>
@@ -530,7 +540,7 @@
             <span class="legend-item"><i class="dot-blue"></i> Fragile Crystal</span>
             <span class="legend-item"><i class="dot-gold"></i> Ancient Gate</span>
           </div>
-          <span id="footer-control-hint" class="footer-note">WASD / Arrows: Focus • Space / Click: Activate • Esc: Pause</span>
+          <span id="footer-control-hint" class="footer-note">WASD / Arrows: Focus • Space / Click: Drip &amp; Activate • F: Toggle Drip • Esc: Pause</span>
         </footer>
 
       </div>

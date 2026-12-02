@@ -858,6 +858,19 @@ kbd {
   color: var(--gold-bright);
 }
 
+.nav-chip-active {
+  border-color: var(--blue-core);
+  background: rgba(11, 79, 108, 0.55);
+  color: var(--blue-bright);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+}
+
+.chamber-pill.is-active {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(14, 116, 144, 0.42);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
 /* HUD Bar */
 .hud-bar {
   display: grid;
@@ -955,7 +968,7 @@ kbd {
   border-radius: inherit;
   background: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 55%, #8ce4ff 100%);
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
-  transition: width 450ms ease;
+  transition: width 90ms linear;
 }
 
 .water-fill::after {

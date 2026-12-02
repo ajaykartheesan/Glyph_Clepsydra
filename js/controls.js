@@ -46,6 +46,7 @@
     if (event.code === 'Enter' || key === 'enter') return 'enter';
     if (event.code === 'Escape' || key === 'escape') return 'escape';
     if (event.code === 'KeyP' || key === 'p') return 'pause';
+    if (event.code === 'KeyF' || key === 'f') return 'flow';
     return null;
   }
 
@@ -66,6 +67,7 @@
       onActivateSelected,
       onEscape,
       onTogglePause,
+      onToggleFlow,
       onHoverChange,
       onCanvasClick,
       onAxesChange
@@ -195,6 +197,12 @@
 
       // Ignore OS key-repeat events to avoid repeated activations
       if (event.repeat) {
+        return;
+      }
+
+      if (action === 'flow') {
+        event.preventDefault();
+        if (onToggleFlow) onToggleFlow();
         return;
       }
 

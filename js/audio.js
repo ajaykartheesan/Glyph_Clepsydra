@@ -132,6 +132,7 @@
 
       const presets = {
         click: { startFreq: 520, endFreq: 660, duration: 0.09 },
+        droplet: { startFreq: 720, endFreq: 1040, duration: 0.055 },
         select: { startFreq: 587.33, endFreq: 783.99, duration: 0.12 },
         confirm: { startFreq: 440, endFreq: 880, duration: 0.18 },
         back: { startFreq: 480, endFreq: 330, duration: 0.11 }

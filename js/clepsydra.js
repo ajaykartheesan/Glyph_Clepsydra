@@ -1,10 +1,10 @@
 'use strict';
 
 /* ==========================================================================
-   GLYPH CLEPSYDRA (G1685) - Two-Node Clepsydra Network Model (Phase 6)
-   Defines reusable data structures for WaterVessel, SiphonConnection, and
-   ClepsydraSystem, keeping network state cleanly separate from rendering.
-   No water-flow physics or vessel-matching gameplay is executed here yet.
+   GLYPH CLEPSYDRA (G1685) - Two-Node Clepsydra Simulation Model (Phase 7)
+   Manages WaterVessel volumes, WaterDripper timing, WaterDroplet motion,
+   WaterSplash particles, and time-based SiphonConnection water transfers.
+   Strictly separated from Canvas rendering.
    ========================================================================== */
 
 (function (global) {
@@ -31,19 +31,49 @@
       this.width = options.width || 96;
       this.height = options.height || 184;
 
-      // Fluid state (prepared for future water-flow physics)
-      this.capacity = options.capacity || 100;
+      // Fluid state (continuous volume prevents rounding drift)
+      this.capacity = Math.max(1, options.capacity || 100);
       this.waterLevel = clamp(options.waterLevel ?? 0.5, 0, 1);
+      this.volume = this.waterLevel * this.capacity;
       this.targetLevel = options.targetLevel !== undefined ? clamp(options.targetLevel, 0, 1) : 0.5;
       this.portSide = options.portSide || 'right';
-      this.portOffsetY = options.portOffsetY || -52;
+      this.portOffsetY = options.portOffsetY || -50;
+      this.surfaceAgitation = 0;
     }
 
     /**
-     * Updates normalized water fill ratio (0.0 to 1.0).
+     * Updates normalized water fill ratio (0.0 to 1.0) and exact volume.
      */
     setWaterLevel(ratio) {
       this.waterLevel = clamp(Number(ratio) || 0, 0, 1);
+      this.volume = this.waterLevel * this.capacity;
+    }
+
+    /**
+     * Safely adds fluid without overflowing vessel capacity.
+     *
+     * @returns {number} Actual volume added.
+     */
+    addVolume(amount) {
+      const safeAmount = Math.max(0, Number(amount) || 0);
+      const room = Math.max(0, this.capacity - this.volume);
+      const added = Math.min(safeAmount, room);
+      this.volume = clamp(this.volume + added, 0, this.capacity);
+      this.waterLevel = this.volume / this.capacity;
+      return added;
+    }
+
+    /**
+     * Safely removes fluid without dropping below zero.
+     *
+     * @returns {number} Actual volume removed.
+     */
+    removeVolume(amount) {
+      const safeAmount = Math.max(0, Number(amount) || 0);
+      const removed = Math.min(safeAmount, this.volume);
+      this.volume = clamp(this.volume - removed, 0, this.capacity);
+      this.waterLevel = this.volume / this.capacity;
+      return removed;
     }
 
     /**
@@ -57,7 +87,27 @@
      * Returns current fluid volume in vessel capacity units.
      */
     getVolumeUnits() {
-      return Math.round(this.waterLevel * this.capacity);
+      return Math.round(this.volume * 10) / 10;
+    }
+
+    /**
+     * Computes the exact Y coordinate of the water meniscus in virtual stage space.
+     */
+    getSurfaceY() {
+      const pedestalH = 26;
+      const outerY = this.baseY - pedestalH - this.height;
+      const winY = outerY + 18;
+      const winH = this.height - 34;
+      const usableH = winH - 8;
+      return winY + winH - 4 - usableH * this.waterLevel;
+    }
+
+    /**
+     * Computes the Y coordinate of the top rim of the vessel.
+     */
+    getTopRimY() {
+      const pedestalH = 26;
+      return this.baseY - pedestalH - this.height;
     }
 
     /**
@@ -65,15 +115,16 @@
      */
     configure(config) {
       if (!config) return;
+      if (config.capacity !== undefined) {
+        this.capacity = Math.max(1, config.capacity);
+      }
       if (config.waterLevel !== undefined) {
         this.setWaterLevel(config.waterLevel);
       }
       if (config.targetLevel !== undefined) {
         this.targetLevel = clamp(config.targetLevel, 0, 1);
       }
-      if (config.capacity !== undefined) {
-        this.capacity = Math.max(1, config.capacity);
-      }
+      this.surfaceAgitation = 0;
     }
 
     /**
@@ -89,7 +140,139 @@
   }
 
   /**
-   * Represents the ancient siphon pipe linking two WaterVessel nodes.
+   * Represents an individual falling water droplet emitted by the spout.
+   */
+  class WaterDroplet {
+    constructor(options) {
+      this.x = options.x;
+      this.y = options.y;
+      this.vy = options.vy || 70;
+      this.gravity = options.gravity || 520;
+      this.radius = options.radius || 4.2;
+      this.volume = Math.max(0, options.volume || 1.8);
+      this.targetVessel = options.targetVessel;
+      this.fading = false;
+      this.alpha = 1;
+    }
+
+    /**
+     * Advances droplet fall using elapsed seconds.
+     *
+     * @returns {'falling'|'impact'|'gone'} Current droplet lifecycle state.
+     */
+    update(dt) {
+      if (this.fading) {
+        this.alpha = Math.max(0, this.alpha - dt * 6);
+        this.y += this.vy * dt * 0.4;
+        return this.alpha <= 0 ? 'gone' : 'falling';
+      }
+
+      this.vy += this.gravity * dt;
+      this.y += this.vy * dt;
+
+      if (this.targetVessel && this.y >= this.targetVessel.getSurfaceY()) {
+        this.y = this.targetVessel.getSurfaceY();
+        return 'impact';
+      }
+
+      return 'falling';
+    }
+  }
+
+  /**
+   * Represents a surface splash burst when a droplet enters a vessel.
+   */
+  class WaterSplash {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+      this.age = 0;
+      this.duration = 0.42;
+      this.particles = [
+        { vx: -36, vy: -52, size: 2.3 },
+        { vx: -16, vy: -70, size: 2.0 },
+        { vx: 18, vy: -66, size: 2.1 },
+        { vx: 38, vy: -48, size: 2.3 }
+      ];
+    }
+
+    update(dt) {
+      this.age += dt;
+      return this.age < this.duration;
+    }
+  }
+
+  /**
+   * Controls continuous, time-based water dripping into a target vessel.
+   */
+  class WaterDripper {
+    constructor(options) {
+      this.x = options.x;
+      this.y = options.y;
+      this.targetVessel = options.targetVessel;
+      this.dripRate = Math.max(0.1, options.dripRate || 4.5); // units per second
+      this.dropInterval = Math.max(0.1, options.dropInterval || 0.4); // seconds per droplet
+      this.isActive = Boolean(options.isActive);
+      this.timer = 0;
+      this.nozzleCharge = 0;
+    }
+
+    setActive(active) {
+      this.isActive = Boolean(active);
+      if (!this.isActive) {
+        this.timer = 0;
+        this.nozzleCharge = 0;
+      }
+    }
+
+    toggle() {
+      this.setActive(!this.isActive);
+      return this.isActive;
+    }
+
+    configure(config) {
+      if (!config) return;
+      if (config.dripRate !== undefined) {
+        this.dripRate = Math.max(0.1, config.dripRate);
+      }
+      if (config.dropInterval !== undefined) {
+        this.dropInterval = Math.max(0.1, config.dropInterval);
+      }
+    }
+
+    /**
+     * Advances the dripper timer and returns newly spawned WaterDroplet instances.
+     */
+    update(dt) {
+      if (!this.isActive) {
+        this.nozzleCharge = 0;
+        return [];
+      }
+
+      const spawned = [];
+      this.timer += dt;
+
+      while (this.timer >= this.dropInterval) {
+        this.timer -= this.dropInterval;
+        const dropVolume = this.dripRate * this.dropInterval;
+        spawned.push(
+          new WaterDroplet({
+            x: this.x,
+            y: this.y + 4,
+            volume: dropVolume,
+            targetVessel: this.targetVessel
+          })
+        );
+      }
+
+      this.nozzleCharge = clamp(this.timer / this.dropInterval, 0, 1);
+      return spawned;
+    }
+  }
+
+  /**
+   * Represents the ancient siphon pipe linking two WaterVessel nodes and
+   * handling conserved, time-based fluid transfer.
    */
   class SiphonConnection {
     constructor(options) {
@@ -99,8 +282,81 @@
       this.trenchY = options.trenchY || 536;
       this.isConnected = options.isConnected !== false;
       this.isOpen = options.isOpen !== false;
-      // Placeholder for future flow rate (-1..1); kept at 0 in Phase 6
-      this.flowRate = 0;
+      this.flowSpeed = Math.max(0.5, options.flowSpeed || 8.0); // max units per second
+      this.flowRate = 0; // normalized signed rate (-1..1) for visuals
+      this.flowPhase = 0; // accumulated animation dash offset
+    }
+
+    configure(config) {
+      if (!config) return;
+      if (config.siphonSpeed !== undefined) {
+        this.flowSpeed = Math.max(0.5, config.siphonSpeed);
+      }
+    }
+
+    /**
+     * Transfers water from the fuller vessel to the emptier vessel based on elapsed time.
+     * Strictly conserves total water and prevents overflow or negative values.
+     *
+     * @returns {number} Signed volume transferred (+: A->B, -: B->A, 0: none).
+     */
+    updateFlow(dt, allowFlow) {
+      if (!allowFlow || !this.isConnected || !this.isOpen || dt <= 0) {
+        this.flowRate = 0;
+        return 0;
+      }
+
+      const a = this.sourceVessel;
+      const b = this.targetVessel;
+      const diff = a.volume - b.volume;
+      const epsilon = 0.02;
+
+      if (Math.abs(diff) <= epsilon) {
+        this.flowRate = 0;
+        return 0;
+      }
+
+      // Smooth proportional speed up to flowSpeed, capped at half the difference to avoid overshoot
+      const headScale = Math.min(1, Math.abs(diff) / 22);
+      const maxStep = this.flowSpeed * headScale * dt;
+      const desired = Math.min(Math.abs(diff) * 0.5, maxStep);
+
+      let actualSigned = 0;
+      if (diff > 0) {
+        const roomInB = Math.max(0, b.capacity - b.volume);
+        const transferable = Math.min(desired, a.volume, roomInB);
+        if (transferable > 0) {
+          const removed = a.removeVolume(transferable);
+          const added = b.addVolume(removed);
+          // Safety refund if destination somehow rejected any fraction
+          if (added < removed) {
+            a.addVolume(removed - added);
+          }
+          actualSigned = added;
+          if (added > 0) {
+            b.surfaceAgitation = Math.min(1, b.surfaceAgitation + 0.08);
+          }
+        }
+      } else {
+        const roomInA = Math.max(0, a.capacity - a.volume);
+        const transferable = Math.min(desired, b.volume, roomInA);
+        if (transferable > 0) {
+          const removed = b.removeVolume(transferable);
+          const added = a.addVolume(removed);
+          if (added < removed) {
+            b.addVolume(removed - added);
+          }
+          actualSigned = -added;
+          if (added > 0) {
+            a.surfaceAgitation = Math.min(1, a.surfaceAgitation + 0.08);
+          }
+        }
+      }
+
+      const denom = Math.max(0.0001, this.flowSpeed * dt);
+      this.flowRate = clamp(actualSigned / denom, -1, 1);
+      this.flowPhase += this.flowRate * dt * 68;
+      return actualSigned;
     }
 
     /**
@@ -123,7 +379,7 @@
   }
 
   /**
-   * Coordinates the two-node Clepsydra network (Vessel A, Vessel B, and Siphon).
+   * Coordinates the two-node Clepsydra network (Vessel A, Vessel B, Dripper, Siphon).
    */
   class ClepsydraSystem {
     constructor(config = {}) {
@@ -159,38 +415,158 @@
         portOffsetY: -50
       });
 
+      this.dripper = new WaterDripper({
+        x: this.vesselA.x,
+        y: config.spoutY || 262,
+        targetVessel: this.vesselA,
+        dripRate: config.dripRate || 4.5,
+        dropInterval: config.dropInterval || 0.42,
+        isActive: false
+      });
+
       this.siphon = new SiphonConnection({
         id: 'siphon-ab',
         sourceVessel: this.vesselA,
         targetVessel: this.vesselB,
-        trenchY: floorY + 21
+        trenchY: floorY + 21,
+        flowSpeed: config.siphonSpeed || 8.0
       });
+
+      this.droplets = [];
+      this.splashes = [];
+      this.lastChamberConfig = null;
     }
 
     /**
-     * Applies per-level configuration to both vessels and the siphon.
+     * Starts or stops the water-drip & active flow mechanism.
+     */
+    setDripActive(active) {
+      this.dripper.setActive(active);
+      if (!active) {
+        // Fade any in-flight droplets cleanly without altering water levels after stop
+        for (let i = 0; i < this.droplets.length; i++) {
+          this.droplets[i].fading = true;
+        }
+        this.siphon.flowRate = 0;
+      }
+      return this.dripper.isActive;
+    }
+
+    toggleDrip() {
+      return this.setDripActive(!this.dripper.isActive);
+    }
+
+    /**
+     * Applies per-level configuration and resets transient droplets/splashes.
      */
     configureForChamber(chamber) {
       if (!chamber) return;
+      this.lastChamberConfig = { ...chamber };
       this.vesselA.configure({
         waterLevel: chamber.leftWater,
-        targetLevel: chamber.targetWater ?? 0.5
+        targetLevel: chamber.targetWater ?? 0.5,
+        capacity: chamber.capacity ?? 100
       });
       this.vesselB.configure({
         waterLevel: chamber.rightWater,
-        targetLevel: chamber.targetWater ?? 0.5
+        targetLevel: chamber.targetWater ?? 0.5,
+        capacity: chamber.capacity ?? 100
       });
+      this.dripper.configure({
+        dripRate: chamber.dripRate,
+        dropInterval: chamber.dropInterval
+      });
+      this.siphon.configure({
+        siphonSpeed: chamber.siphonSpeed
+      });
+      this.dripper.setActive(false);
       this.siphon.flowRate = 0;
+      this.siphon.flowPhase = 0;
+      this.droplets = [];
+      this.splashes = [];
     }
 
     /**
-     * Returns a lightweight read-only summary for the HUD and renderer.
+     * Resets the current chamber back to its initial configured water levels.
+     */
+    reset() {
+      if (this.lastChamberConfig) {
+        this.configureForChamber(this.lastChamberConfig);
+      }
+    }
+
+    /**
+     * Advances dripping, droplet physics, splashes, and siphon flow based on elapsed time.
+     * Prevents any water level changes while paused or stopped.
+     */
+    update(dt, isPaused) {
+      if (isPaused || dt <= 0) {
+        return { splashed: false, waterChanged: false };
+      }
+
+      // Decay surface agitation smoothly
+      this.vesselA.surfaceAgitation = Math.max(0, this.vesselA.surfaceAgitation - dt * 1.4);
+      this.vesselB.surfaceAgitation = Math.max(0, this.vesselB.surfaceAgitation - dt * 1.4);
+
+      // Advance existing splash animations
+      for (let i = this.splashes.length - 1; i >= 0; i--) {
+        if (!this.splashes[i].update(dt)) {
+          this.splashes.splice(i, 1);
+        }
+      }
+
+      // Spawn new droplets only when mechanism is active
+      if (this.dripper.isActive) {
+        const newlySpawned = this.dripper.update(dt);
+        for (let i = 0; i < newlySpawned.length; i++) {
+          this.droplets.push(newlySpawned[i]);
+        }
+      }
+
+      // Advance falling droplets; only credit volume when mechanism is active
+      let splashed = false;
+      let waterChanged = false;
+
+      for (let i = this.droplets.length - 1; i >= 0; i--) {
+        const drop = this.droplets[i];
+        const status = drop.update(dt);
+        if (status === 'gone') {
+          this.droplets.splice(i, 1);
+        } else if (status === 'impact') {
+          if (this.dripper.isActive && drop.targetVessel) {
+            const added = drop.targetVessel.addVolume(drop.volume);
+            if (added > 0) {
+              waterChanged = true;
+            }
+            drop.targetVessel.surfaceAgitation = 1;
+            this.splashes.push(new WaterSplash(drop.x, drop.targetVessel.getSurfaceY()));
+            splashed = true;
+          }
+          this.droplets.splice(i, 1);
+        }
+      }
+
+      // Transfer water via siphon only while the mechanism is active (not stopped or paused)
+      const transferred = this.siphon.updateFlow(dt, this.dripper.isActive);
+      if (transferred !== 0) {
+        waterChanged = true;
+      }
+
+      return { splashed, waterChanged };
+    }
+
+    /**
+     * Returns a read-only snapshot for the HUD and renderer.
      */
     getSnapshot() {
       return {
         vesselA: this.vesselA,
         vesselB: this.vesselB,
+        dripper: this.dripper,
         siphon: this.siphon,
+        droplets: this.droplets,
+        splashes: this.splashes,
+        isDripActive: this.dripper.isActive,
         leftRatio: this.vesselA.waterLevel,
         rightRatio: this.vesselB.waterLevel,
         leftPercent: this.vesselA.getPercentage(),
@@ -201,6 +577,9 @@
 
   global.ClepsydraNetwork = {
     WaterVessel,
+    WaterDroplet,
+    WaterSplash,
+    WaterDripper,
     SiphonConnection,
     ClepsydraSystem
   };
