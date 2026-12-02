@@ -142,31 +142,45 @@
   }
 
   /**
-   * Draws the full-bleed ancient sandstone temple chamber background.
+   * Draws the full-bleed ancient sandstone temple chamber background (Layer 1).
    */
   function drawTempleBackdrop(ctx, width, height, time) {
     // Base vertical sandstone shadow gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#2a1d13');
-    bgGrad.addColorStop(0.55, '#1d140d');
-    bgGrad.addColorStop(1, '#120c08');
+    bgGrad.addColorStop(0, '#2e2015');
+    bgGrad.addColorStop(0.5, '#1e140d');
+    bgGrad.addColorStop(1, '#110b07');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle masonry sandstone block grid across the chamber wall
+    // Subtle weathered sandstone masonry blocks across the back wall
     ctx.save();
-    ctx.strokeStyle = 'rgba(201, 158, 103, 0.05)';
-    ctx.lineWidth = 1;
     const blockW = 96;
     const blockH = 48;
     for (let row = 0; row * blockH < height; row++) {
       const y = row * blockH;
+      const offset = (row % 2) * (blockW / 2);
+
+      for (let col = -1; col * blockW < width + blockW; col++) {
+        const x = col * blockW + offset;
+        // Occasional subtly weathered stone block variation
+        const hash = Math.abs(Math.sin(row * 12.9898 + col * 78.233)) % 1;
+        if (hash > 0.72) {
+          ctx.fillStyle = 'rgba(201, 158, 103, 0.035)';
+          ctx.fillRect(x + 1, y + 1, blockW - 2, blockH - 2);
+        } else if (hash < 0.18) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+          ctx.fillRect(x + 1, y + 1, blockW - 2, blockH - 2);
+        }
+      }
+
+      ctx.strokeStyle = 'rgba(201, 158, 103, 0.055)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
       ctx.stroke();
 
-      const offset = (row % 2) * (blockW / 2);
       for (let col = -1; col * blockW < width + blockW; col++) {
         const x = col * blockW + offset;
         ctx.beginPath();
@@ -177,23 +191,10 @@
     }
     ctx.restore();
 
-    // Diagonal warm temple skylight / torchlight shafts
-    ctx.save();
-    const beamPulse = 0.06 + Math.sin(time * 0.7) * 0.015;
-    const shaftGrad = ctx.createLinearGradient(width * 0.2, 0, width * 0.55, height * 0.85);
-    shaftGrad.addColorStop(0, `rgba(245, 214, 130, ${beamPulse})`);
-    shaftGrad.addColorStop(1, 'rgba(245, 214, 130, 0)');
-    ctx.fillStyle = shaftGrad;
-    ctx.beginPath();
-    ctx.moveTo(width * 0.14, 0);
-    ctx.lineTo(width * 0.34, 0);
-    ctx.lineTo(width * 0.62, height);
-    ctx.lineTo(width * 0.32, height);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // Gentle volumetric sunlight rays streaming through upper temple vents
+    drawSunlightRays(ctx, width, height, time);
 
-    // Outer vignette to keep focus on the center chamber
+    // Outer vignette to frame the chamber depth
     const vignette = ctx.createRadialGradient(
       width * 0.5,
       height * 0.45,
@@ -203,9 +204,40 @@
       Math.max(width, height) * 0.78
     );
     vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, 'rgba(8, 5, 3, 0.58)');
+    vignette.addColorStop(1, 'rgba(8, 5, 3, 0.62)');
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, width, height);
+  }
+
+  /**
+   * Draws gentle animated desert sunlight shafts across the temple chamber.
+   */
+  function drawSunlightRays(ctx, width, height, time) {
+    ctx.save();
+    const rays = [
+      { topX: 0.16, topW: 0.14, botX: 0.34, botW: 0.24, phase: 0, baseAlpha: 0.065 },
+      { topX: 0.54, topW: 0.11, botX: 0.68, botW: 0.2, phase: 1.9, baseAlpha: 0.048 }
+    ];
+
+    for (let i = 0; i < rays.length; i++) {
+      const r = rays[i];
+      const pulse = r.baseAlpha + Math.sin(time * 0.65 + r.phase) * 0.014;
+      const sway = Math.sin(time * 0.35 + r.phase) * width * 0.012;
+      const grad = ctx.createLinearGradient(width * r.topX, 0, width * (r.botX + 0.1), height * 0.9);
+      grad.addColorStop(0, `rgba(245, 214, 130, ${pulse})`);
+      grad.addColorStop(0.65, `rgba(232, 200, 151, ${pulse * 0.4})`);
+      grad.addColorStop(1, 'rgba(245, 214, 130, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(width * r.topX + sway, 0);
+      ctx.lineTo(width * (r.topX + r.topW) + sway, 0);
+      ctx.lineTo(width * (r.botX + r.botW) + sway * 1.4, height);
+      ctx.lineTo(width * r.botX + sway * 1.4, height);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   /**
@@ -231,93 +263,257 @@
   }
 
   /**
-   * Draws decorative temple pillars, carved frieze, and the stone floor inside the virtual stage.
+   * Draws distant background recessed sandstone alcoves, lattice vents, and wall glyphs
+   * behind the playable middle-ground for depth without competing with gameplay silhouettes.
+   */
+  function drawBackgroundAlcoves(ctx, time) {
+    ctx.save();
+    const alcoves = [
+      { x: 130, w: 170 },
+      { x: 430, w: 170 },
+      { x: 750, w: 170 }
+    ];
+
+    for (let i = 0; i < alcoves.length; i++) {
+      const a = alcoves[i];
+      const topY = 112;
+      const botY = FLOOR_Y;
+      const archR = a.w / 2;
+
+      // Recessed chamber shadow & warm desert aperture at top
+      ctx.beginPath();
+      ctx.moveTo(a.x, botY);
+      ctx.lineTo(a.x, topY + archR);
+      ctx.arc(a.x + archR, topY + archR, archR, Math.PI, 0, false);
+      ctx.lineTo(a.x + a.w, botY);
+      ctx.closePath();
+
+      const nicheGrad = ctx.createLinearGradient(0, topY, 0, botY);
+      nicheGrad.addColorStop(0, 'rgba(139, 98, 61, 0.22)');
+      nicheGrad.addColorStop(0.28, 'rgba(38, 25, 16, 0.52)');
+      nicheGrad.addColorStop(1, 'rgba(15, 10, 6, 0.65)');
+      ctx.fillStyle = nicheGrad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Sunlit lattice vent slats in the upper arch
+      ctx.strokeStyle = 'rgba(232, 200, 151, 0.14)';
+      ctx.lineWidth = 2;
+      for (let sx = a.x + 34; sx <= a.x + a.w - 34; sx += 26) {
+        ctx.beginPath();
+        ctx.moveTo(sx, topY + 26);
+        ctx.lineTo(sx, topY + 76);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle distant glowing cyan wall cartouche glyphs on back piers
+    const pierXs = [362, 668, 972];
+    for (let p = 0; p < pierXs.length; p++) {
+      const gx = pierXs[p];
+      const pulse = 0.22 + 0.16 * Math.sin(time * 1.6 + p * 1.4);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+      ctx.lineWidth = 1.4;
+      traceRoundedRect(ctx, gx - 14, 150, 28, 72, 14);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(gx, 174, 6, 0, Math.PI * 2);
+      ctx.moveTo(gx - 7, 192);
+      ctx.lineTo(gx + 7, 192);
+      ctx.moveTo(gx, 198);
+      ctx.lineTo(gx, 212);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draws reserved siphon pipe connections and glowing floor aqueduct channels
+   * linking Vessel I, Vessel II, and the Ancient Gate.
+   */
+  function drawSiphonConduits(ctx, time) {
+    ctx.save();
+    const conduitGlow = 0.45 + Math.sin(time * 1.8) * 0.15;
+
+    // Bronze siphon outlet pipes descending from Vessel I (145) and Vessel II (845) into floor channel
+    const vesselCenters = [145, 845];
+    for (let i = 0; i < vesselCenters.length; i++) {
+      const vx = vesselCenters[i];
+      const side = i === 0 ? 1 : -1;
+      const pipeX = vx + side * 48;
+
+      // Pipe elbow & vertical drop into stone conduit
+      ctx.strokeStyle = PALETTE.goldDark;
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(vx + side * 42, FLOOR_Y - 56);
+      ctx.lineTo(pipeX + side * 14, FLOOR_Y - 56);
+      ctx.lineTo(pipeX + side * 14, FLOOR_Y + 21);
+      ctx.stroke();
+
+      // Inner glowing cyan conduit core inside siphon pipe
+      ctx.strokeStyle = `rgba(56, 189, 248, ${conduitGlow * 0.85})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Bronze valve collar ring
+      ctx.fillStyle = PALETTE.goldMid;
+      ctx.fillRect(pipeX + side * 14 - 6, FLOOR_Y - 34, 12, 6);
+    }
+
+    // Main recessed floor aqueduct channel connecting the chamber mechanisms
+    ctx.fillStyle = '#140e09';
+    ctx.fillRect(110, FLOOR_Y + 16, STAGE_WIDTH - 220, 10);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(110, FLOOR_Y + 16, STAGE_WIDTH - 220, 10);
+
+    ctx.fillStyle = `rgba(56, 189, 248, ${conduitGlow})`;
+    ctx.shadowColor = PALETTE.blueCore;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(114, FLOOR_Y + 19, STAGE_WIDTH - 228, 4);
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws middle-ground temple pillars, carved frieze, reserved station pads, and stone floor.
    */
   function drawChamberArchitecture(ctx, time) {
-    // Upper carved temple lintel
-    const lintelGrad = ctx.createLinearGradient(0, 20, 0, 66);
-    lintelGrad.addColorStop(0, '#46301f');
+    // 1. Background recessed arches and wall glyphs
+    drawBackgroundAlcoves(ctx, time);
+
+    // 2. Upper carved temple lintel
+    const lintelGrad = ctx.createLinearGradient(0, 18, 0, 66);
+    lintelGrad.addColorStop(0, '#4d3421');
     lintelGrad.addColorStop(1, '#2b1d13');
     ctx.fillStyle = lintelGrad;
-    ctx.fillRect(36, 20, STAGE_WIDTH - 72, 42);
-    ctx.strokeStyle = 'rgba(212, 166, 74, 0.35)';
+    ctx.fillRect(28, 18, STAGE_WIDTH - 56, 44);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.4)';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(36, 20, STAGE_WIDTH - 72, 42);
+    ctx.strokeRect(28, 18, STAGE_WIDTH - 56, 44);
 
     // Repeating geometric frieze carvings on lintel
-    ctx.strokeStyle = 'rgba(212, 166, 74, 0.25)';
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.28)';
     for (let x = 68; x < STAGE_WIDTH - 80; x += 48) {
-      ctx.strokeRect(x, 30, 24, 22);
+      ctx.strokeRect(x, 29, 24, 22);
       ctx.beginPath();
-      ctx.moveTo(x + 12, 33);
-      ctx.lineTo(x + 19, 41);
-      ctx.lineTo(x + 12, 49);
-      ctx.lineTo(x + 5, 41);
+      ctx.moveTo(x + 12, 32);
+      ctx.lineTo(x + 19, 40);
+      ctx.lineTo(x + 12, 48);
+      ctx.lineTo(x + 5, 40);
       ctx.closePath();
       ctx.stroke();
     }
 
-    // Left and right flanking sandstone columns
-    const pillarPositions = [26, STAGE_WIDTH - 70];
+    // 3. Left and right flanking fluted sandstone columns with capitals and flickering braziers
+    const pillarPositions = [22, STAGE_WIDTH - 70];
     for (let i = 0; i < pillarPositions.length; i++) {
       const px = pillarPositions[i];
-      const pGrad = ctx.createLinearGradient(px, 0, px + 44, 0);
-      pGrad.addColorStop(0, '#2b1e14');
-      pGrad.addColorStop(0.5, '#5b402a');
-      pGrad.addColorStop(1, '#261a11');
+      const pGrad = ctx.createLinearGradient(px, 0, px + 48, 0);
+      pGrad.addColorStop(0, '#2a1c12');
+      pGrad.addColorStop(0.48, '#66472e');
+      pGrad.addColorStop(1, '#24180f');
       ctx.fillStyle = pGrad;
-      ctx.fillRect(px, 62, 44, FLOOR_Y - 62);
-      ctx.strokeStyle = 'rgba(212, 166, 74, 0.24)';
-      ctx.strokeRect(px, 62, 44, FLOOR_Y - 62);
+      ctx.fillRect(px, 62, 48, FLOOR_Y - 62);
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.28)';
+      ctx.strokeRect(px, 62, 48, FLOOR_Y - 62);
 
-      // Glowing blue brazier sconce on each column
+      // Column capital & base blocks
+      ctx.fillStyle = PALETTE.sandWarm;
+      ctx.fillRect(px - 5, 62, 58, 14);
+      ctx.fillRect(px - 5, FLOOR_Y - 16, 58, 16);
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.4)';
+      ctx.strokeRect(px - 5, 62, 58, 14);
+
+      // Vertical fluting lines
+      ctx.strokeStyle = 'rgba(18, 12, 8, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(px + 16, 78);
+      ctx.lineTo(px + 16, FLOOR_Y - 18);
+      ctx.moveTo(px + 32, 78);
+      ctx.lineTo(px + 32, FLOOR_Y - 18);
+      ctx.stroke();
+
+      // Flickering arcane blue & antique gold brazier sconce
       const sconceY = 175;
-      const glow = ctx.createRadialGradient(px + 22, sconceY, 2, px + 22, sconceY, 44);
+      const flicker = Math.sin(time * 3.2 + i * 1.7) * 0.8;
+      const glow = ctx.createRadialGradient(px + 24, sconceY, 2, px + 24, sconceY, 48);
       glow.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+      glow.addColorStop(0.55, 'rgba(212, 166, 74, 0.12)');
       glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(px + 22, sconceY, 44, 0, Math.PI * 2);
+      ctx.arc(px + 24, sconceY, 48, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = PALETTE.goldMid;
-      ctx.fillRect(px + 10, sconceY + 6, 24, 7);
+      ctx.fillRect(px + 11, sconceY + 6, 26, 7);
       ctx.fillStyle = PALETTE.blueBright;
       ctx.beginPath();
-      ctx.arc(px + 22, sconceY, 5 + Math.sin(time * 3 + i) * 0.8, 0, Math.PI * 2);
+      ctx.arc(px + 24, sconceY, 5.2 + flicker, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Temple sandstone floor platform
+    // 4. Clearly defined playable sandstone floor platform
     const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, STAGE_HEIGHT);
-    floorGrad.addColorStop(0, '#5a3f29');
-    floorGrad.addColorStop(0.18, '#3c291b');
-    floorGrad.addColorStop(1, '#1a120b');
+    floorGrad.addColorStop(0, '#5e422b');
+    floorGrad.addColorStop(0.22, '#3d2a1b');
+    floorGrad.addColorStop(1, '#17100a');
     ctx.fillStyle = floorGrad;
-    ctx.fillRect(20, FLOOR_Y, STAGE_WIDTH - 40, STAGE_HEIGHT - FLOOR_Y - 12);
+    ctx.fillRect(20, FLOOR_Y, STAGE_WIDTH - 40, STAGE_HEIGHT - FLOOR_Y - 10);
 
-    // Top gold floor edge trim
+    // Top gold floor edge trim defining the playable horizontal plane
     ctx.fillStyle = PALETTE.goldMid;
     ctx.fillRect(20, FLOOR_Y, STAGE_WIDTH - 40, 3);
 
-    // Carved floor tile seams
+    // Subtle carved floor tile perspective seams
     ctx.strokeStyle = 'rgba(20, 14, 9, 0.6)';
     ctx.lineWidth = 1.5;
     for (let x = 100; x < STAGE_WIDTH - 60; x += 110) {
       ctx.beginPath();
       ctx.moveTo(x, FLOOR_Y + 3);
-      ctx.lineTo(x - 24, STAGE_HEIGHT - 12);
+      ctx.lineTo(x - 24, STAGE_HEIGHT - 10);
       ctx.stroke();
     }
 
-    // Glowing blue inlaid aqueduct channel running along the floor
-    const channelAlpha = 0.45 + Math.sin(time * 1.8) * 0.15;
-    ctx.fillStyle = `rgba(56, 189, 248, ${channelAlpha})`;
-    ctx.fillRect(130, FLOOR_Y + 20, STAGE_WIDTH - 260, 4);
-    ctx.shadowColor = PALETTE.blueCore;
-    ctx.shadowBlur = 10;
-    ctx.fillRect(130, FLOOR_Y + 21, STAGE_WIDTH - 260, 2);
-    ctx.shadowBlur = 0;
+    // 5. Reserved stone foundation pads marking each puzzle mechanism zone
+    const stations = [145, 335, 515, 680, 845, 1045];
+    ctx.fillStyle = 'rgba(212, 166, 74, 0.25)';
+    for (let s = 0; s < stations.length; s++) {
+      ctx.fillRect(stations[s] - 46, FLOOR_Y + 4, 92, 4);
+    }
+
+    // 6. Siphon conduits and glowing floor aqueduct channel
+    drawSiphonConduits(ctx, time);
+  }
+
+  /**
+   * Draws subtle foreground depth framing and low desert floor haze without obstructing gameplay.
+   */
+  function drawForegroundDepthTrim(ctx, time) {
+    ctx.save();
+    // Subtle desert sand-mist shimmer along the lowest floor edge
+    const mistAlpha = 0.055 + Math.sin(time * 0.9) * 0.015;
+    const mistGrad = ctx.createLinearGradient(0, STAGE_HEIGHT - 44, 0, STAGE_HEIGHT);
+    mistGrad.addColorStop(0, 'rgba(232, 200, 151, 0)');
+    mistGrad.addColorStop(1, `rgba(232, 200, 151, ${mistAlpha})`);
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(24, STAGE_HEIGHT - 44, STAGE_WIDTH - 48, 44);
+
+    // Foreground shadow framing along extreme left/right/bottom chamber borders
+    ctx.fillStyle = 'rgba(12, 8, 5, 0.55)';
+    ctx.fillRect(0, 0, 18, STAGE_HEIGHT);
+    ctx.fillRect(STAGE_WIDTH - 18, 0, 18, STAGE_HEIGHT);
+    ctx.fillRect(0, STAGE_HEIGHT - 10, STAGE_WIDTH, 10);
+    ctx.restore();
   }
 
   /**
@@ -1074,6 +1270,9 @@
 
     drawPulseEffects(ctx, pulses);
     drawInteractionBanner(ctx, interactionBanner);
+
+    // 6. Foreground framing & subtle floor sand haze
+    drawForegroundDepthTrim(ctx, elapsedTime);
 
     ctx.restore();
   }
