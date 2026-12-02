@@ -3,20 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GLYPH CLEPSYDRA (G1685)</title>
+  <title>GLYPH CLEPSYDRA – G1685</title>
 
-  <!-- External Stylesheet: handles layout and visual presentation -->
+  <!-- External Stylesheet: ancient temple UI, HUD, and responsive layout -->
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- Main game container wrapping the HTML5 Canvas -->
-  <main id="game-container">
-    <canvas id="gameCanvas" aria-label="Glyph Clepsydra Game Canvas">
-      Your browser does not support the HTML5 Canvas element.
-    </canvas>
-  </main>
+  <!-- Full-screen game interface shell -->
+  <div id="game-container">
 
-  <!-- External JavaScript: handles canvas setup, initialization, and game loop -->
+    <!-- Top Game Header -->
+    <header class="game-header">
+      <div class="brand-group">
+        <!-- Ornamental Clepsydra Emblem -->
+        <div class="emblem-crest" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
+            <rect x="10" y="5" width="28" height="4" rx="1.5" fill="#d4a64a" />
+            <rect x="10" y="39" width="28" height="4" rx="1.5" fill="#d4a64a" />
+            <path d="M14 9 L34 9 L26.5 23 L34 39 L14 39 L21.5 23 Z" stroke="#e5c16c" stroke-width="2" fill="rgba(56, 189, 248, 0.14)" />
+            <path d="M18 36 L30 36 L26 28 L22 28 Z" fill="#38bdf8" opacity="0.9" />
+            <circle cx="24" cy="24" r="2.2" fill="#7dd3fc" />
+            <line x1="24" y1="14" x2="24" y2="21" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </div>
+
+        <div class="title-block">
+          <div class="title-row">
+            <h1 class="game-title">GLYPH CLEPSYDRA</h1>
+            <span class="edition-badge">G1685</span>
+          </div>
+          <p class="game-subtitle">Sanctuary of the Sunken Hours</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <span class="chamber-pill">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Temple Chamber Preview
+        </span>
+      </div>
+    </header>
+
+    <!-- Heads-Up Display (HUD) -->
+    <section class="hud-bar" aria-label="Game Status Heads-Up Display">
+      <!-- Current Level -->
+      <div class="hud-card">
+        <span class="hud-label">Current Level</span>
+        <div class="hud-value-row">
+          <span class="hud-icon" aria-hidden="true">◈</span>
+          <span id="hud-level" class="hud-value">01 / 05</span>
+        </div>
+      </div>
+
+      <!-- Score -->
+      <div class="hud-card">
+        <span class="hud-label">Score</span>
+        <div class="hud-value-row">
+          <span class="hud-icon" aria-hidden="true">✦</span>
+          <span id="hud-score" class="hud-value">0000</span>
+        </div>
+      </div>
+
+      <!-- Timer -->
+      <div class="hud-card">
+        <span class="hud-label">Timer</span>
+        <div class="hud-value-row">
+          <span class="hud-icon hud-icon-blue" aria-hidden="true">⏳</span>
+          <span id="hud-timer" class="hud-value">02:30</span>
+        </div>
+      </div>
+
+      <!-- Water Level Indicators -->
+      <div class="hud-card hud-card-water">
+        <span class="hud-label">Water Level Indicators</span>
+        <div class="water-gauges">
+          <div class="water-gauge">
+            <div class="water-gauge-meta">
+              <span>Vessel I</span>
+              <span id="hud-water-left-value">65%</span>
+            </div>
+            <div class="water-track" role="progressbar" aria-label="Vessel I water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
+              <div id="hud-water-left-fill" class="water-fill" style="width: 65%;"></div>
+            </div>
+          </div>
+
+          <div class="water-gauge">
+            <div class="water-gauge-meta">
+              <span>Vessel II</span>
+              <span id="hud-water-right-value">35%</span>
+            </div>
+            <div class="water-track" role="progressbar" aria-label="Vessel II water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
+              <div id="hud-water-right-fill" class="water-fill" style="width: 35%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Central Gameplay Canvas Area -->
+    <main id="canvas-stage" class="canvas-stage">
+      <canvas id="gameCanvas" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+      <!-- Subtle Carved Stone Corner Flourishes -->
+      <span class="corner-accent corner-tl" aria-hidden="true"></span>
+      <span class="corner-accent corner-tr" aria-hidden="true"></span>
+      <span class="corner-accent corner-bl" aria-hidden="true"></span>
+      <span class="corner-accent corner-br" aria-hidden="true"></span>
+    </main>
+
+    <!-- Bottom Temple Plinth Bar -->
+    <footer class="game-footer">
+      <div class="artifact-legend" aria-label="Chamber Elements">
+        <span class="legend-item"><i class="dot-blue"></i> Water Vessels</span>
+        <span class="legend-item"><i class="dot-gold"></i> Tilting Beam</span>
+        <span class="legend-item"><i class="dot-gold"></i> Obelisk</span>
+        <span class="legend-item"><i class="dot-blue"></i> Fragile Crystal</span>
+        <span class="legend-item"><i class="dot-gold"></i> Ancient Gate</span>
+      </div>
+      <span class="footer-note">Responsive Canvas Stage</span>
+    </footer>
+
+  </div>
+
+  <!-- External JavaScript: renderer helpers first, then main game loop -->
+  <script src="js/renderer.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>
