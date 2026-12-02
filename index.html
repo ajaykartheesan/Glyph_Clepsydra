@@ -120,9 +120,9 @@
               <span class="level-num">CHAMBER 03</span>
               <span class="level-badge">LOCKED</span>
             </div>
-            <h3 class="level-name">Shattered Prism Vault</h3>
-            <p class="level-desc">Stabilize fragile crystals while timing pressurized clepsydra surges.</p>
-            <span class="level-meta">Difficulty: Scholar</span>
+            <h3 class="level-name">Forgotten Chamber</h3>
+            <p class="level-desc">Solve a multi-stage underground puzzle across three water reservoirs while balancing the crystal.</p>
+            <span class="level-meta">Difficulty: Medium–Hard • Underground Vault</span>
           </button>
 
           <!-- Level 4 -->
@@ -427,6 +427,9 @@
             <button type="button" id="btn-siphon-toggle" class="nav-chip-btn nav-chip-active" data-action="toggle-siphon" aria-pressed="true" aria-label="Open or Close Siphon Valve">
               🔀 Siphon: Open
             </button>
+            <button type="button" id="btn-aux-valve-toggle" class="nav-chip-btn" data-action="toggle-aux-valve" aria-pressed="false" aria-label="Open or Close Auxiliary Cistern Valve C" hidden>
+              ⚗ Valve C: Closed
+            </button>
             <button type="button" id="btn-restart" class="nav-chip-btn" data-action="restart-chamber" aria-label="Restart Chamber Water Levels">
               ↺ Restart
             </button>
@@ -483,7 +486,7 @@
               <span class="hud-label">Water Level Indicators</span>
               <span id="hud-match-status" class="hud-match-pill is-low">Water level too low</span>
             </div>
-            <div class="water-gauges">
+            <div id="hud-water-gauges" class="water-gauges">
               <div class="water-gauge">
                 <div class="water-gauge-meta">
                   <span>Vessel A <small id="hud-water-left-target" class="target-tag">(Target 50%)</small></span>
@@ -503,6 +506,17 @@
                 <div id="hud-water-right-track" class="water-track" role="progressbar" aria-label="Vessel B water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
                   <div id="hud-water-right-fill" class="water-fill" style="width: 25%;"></div>
                   <span id="hud-water-right-marker" class="water-target-marker" style="left: 50%;" title="Target Level"></span>
+                </div>
+              </div>
+
+              <div id="hud-water-c-group" class="water-gauge" hidden>
+                <div class="water-gauge-meta">
+                  <span>Cistern C <small id="hud-water-c-target" class="target-tag">(T 45%)</small></span>
+                  <span id="hud-water-c-value">65%</span>
+                </div>
+                <div id="hud-water-c-track" class="water-track" role="progressbar" aria-label="Cistern C water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
+                  <div id="hud-water-c-fill" class="water-fill" style="width: 65%;"></div>
+                  <span id="hud-water-c-marker" class="water-target-marker" style="left: 45%;" title="Target Level"></span>
                 </div>
               </div>
             </div>
@@ -739,6 +753,7 @@
   <script src="js/scoreManager.js" defer></script>
   <script src="js/levels/level1.js" defer></script>
   <script src="js/levels/level2.js" defer></script>
+  <script src="js/levels/level3.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>

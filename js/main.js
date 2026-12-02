@@ -59,11 +59,46 @@ const DEFAULT_LEVEL_2 = {
   introMessage: 'Welcome to Desert Trial. Manage water flow, close Siphon at 45%, and counteract strong gusts!'
 };
 
-// Chamber catalog using standalone Level 1 & Level 2 modules plus preview configs for Levels 3-5
+const DEFAULT_LEVEL_3 = {
+  id: 3,
+  name: 'Forgotten Chamber',
+  difficulty: 'Medium–Hard',
+  environment: 'An underground ancient sandstone chamber',
+  theme: 'underground',
+  timer: '03:30',
+  durationSeconds: 210,
+  hasThirdReservoir: true,
+  leftWater: 0.15,
+  rightWater: 0.25,
+  targetLeft: 0.75,
+  targetRight: 0.55,
+  tolerance: 0.03,
+  siphonOpen: false,
+  dripRate: 5.8,
+  dropInterval: 0.35,
+  siphonSpeed: 10.5,
+  auxSpeed: 11.0,
+  vesselC: { waterLevel: 0.65, targetLevel: 0.45 },
+  crystalPos: 0.22,
+  beamMaxDeg: 15,
+  gate: { x: 1045, openSpeed: 0.9 },
+  wind: { enabled: true, mode: 'subterranean', particleCount: 44, baseStrength: 0.24, gustStrength: 0.72, gustPeriod: 12.0, warningLeadTime: 2.3, gustDuration: 2.8, directionPeriod: 15.0, crystalPushGain: 0.38, beamTorqueGain: 0.20 },
+  stageMultipliers: [0.72, 1.0, 1.24],
+  stages: [
+    { id: 1, name: 'Cistern Equalization', shortLabel: 'Equalize B & C (45%)', targetB: 0.45, targetC: 0.45 },
+    { id: 2, name: 'Core Synchronization', shortLabel: 'Sync A & B (55%)', targetA: 0.55, targetB: 0.55 },
+    { id: 3, name: 'Upper Seal Overcharge', shortLabel: 'Charge A to 75%', targetA: 0.75, targetB: 0.55, targetC: 0.45 }
+  ],
+  objective: 'Solve a multi-stage three-reservoir water puzzle while keeping the fragile crystal balanced.',
+  shortObjective: 'Stage 1/3: Equalize B & C (45%)',
+  introMessage: 'Welcome to the Forgotten Chamber. Balance Cistern C & Vessel B (T), then sync A & B (G/F) before charging Vessel A to 75%!'
+};
+
+// Chamber catalog using standalone Level 1-3 modules plus preview configs for Levels 4-5
 const CHAMBERS = [
   (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_1) || DEFAULT_LEVEL_1,
   (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_2) || DEFAULT_LEVEL_2,
-  { id: 3, name: 'Shattered Prism Vault', difficulty: 'Scholar', timer: '03:15', durationSeconds: 195, leftWater: 0.15, rightWater: 0.55, targetLeft: 0.55, targetRight: 0.55, tolerance: 0.03, siphonOpen: false, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0, crystalPos: 0.22, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.32, gustStrength: 0.88, gustPeriod: 10.5, warningLeadTime: 2.2, gustDuration: 3.4, directionPeriod: 14.0, crystalPushGain: 0.45, beamTorqueGain: 0.24 } },
+  (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_3) || DEFAULT_LEVEL_3,
   { id: 4, name: 'Gale of the Sunken Spire', difficulty: 'Master', timer: '03:45', durationSeconds: 225, leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5, crystalPos: -0.25, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.38, gustStrength: 0.94, gustPeriod: 9.5, warningLeadTime: 2.0, gustDuration: 3.6, directionPeriod: 12.0, crystalPushGain: 0.48, beamTorqueGain: 0.26 } },
   { id: 5, name: 'Heart of the Clepsydra', difficulty: 'Grandmaster', timer: '04:00', durationSeconds: 240, leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0, crystalPos: 0.30, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.42, gustStrength: 0.96, gustPeriod: 9.0, warningLeadTime: 2.0, gustDuration: 3.8, directionPeriod: 11.0, crystalPushGain: 0.50, beamTorqueGain: 0.28 } }
 ];
@@ -118,6 +153,13 @@ const hudElements = {
   waterRightTrack: document.getElementById('hud-water-right-track'),
   waterRightTarget: document.getElementById('hud-water-right-target'),
   waterRightMarker: document.getElementById('hud-water-right-marker'),
+  waterGauges: document.getElementById('hud-water-gauges'),
+  waterCGroup: document.getElementById('hud-water-c-group'),
+  waterCFill: document.getElementById('hud-water-c-fill'),
+  waterCValue: document.getElementById('hud-water-c-value'),
+  waterCTrack: document.getElementById('hud-water-c-track'),
+  waterCTarget: document.getElementById('hud-water-c-target'),
+  waterCMarker: document.getElementById('hud-water-c-marker'),
   matchStatus: document.getElementById('hud-match-status'),
   stabilityCard: document.getElementById('hud-card-stability'),
   stabilityState: document.getElementById('hud-stability-state'),
@@ -157,6 +199,7 @@ const resumeBtn = document.getElementById('btn-resume');
 const guideToggleBtn = document.getElementById('btn-guide-toggle');
 const dripToggleBtn = document.getElementById('btn-drip-toggle');
 const siphonToggleBtn = document.getElementById('btn-siphon-toggle');
+const auxValveToggleBtn = document.getElementById('btn-aux-valve-toggle');
 const dripStatusPill = document.getElementById('hud-drip-pill');
 const levelCompleteOverlay = document.getElementById('level-complete-overlay');
 const completeSummary = document.getElementById('complete-summary');
@@ -559,8 +602,13 @@ function loadLevel(levelNumber, options = {}) {
   syncHudDisplay();
   syncDripUI();
   syncSiphonUI();
+  syncAuxValveUI();
   syncStabilityUI();
   syncWindUI();
+
+  if (gameState.wind && chamber.stageMultipliers && chamber.stageMultipliers.length > 0) {
+    gameState.wind.setStageMultiplier(chamber.stageMultipliers[0]);
+  }
 
   if (options.banner) {
     gameState.interactionBanner = options.banner;
@@ -586,6 +634,31 @@ function computeLevelProgress() {
   const snap = gameState.clepsydra.getSnapshot();
   if (snap.isCompleted && snap.gate && snap.gate.openProgress >= 0.99) {
     return 100;
+  }
+
+  if (snap.hasThirdReservoir && snap.stages && snap.stages.length > 0) {
+    const tol = snap.tolerance || 0.03;
+    const totalStages = snap.stages.length;
+    const doneStages = snap.stages.filter((s) => s.completed).length;
+    const gateOpen = snap.gate ? snap.gate.openProgress : 0;
+    if (doneStages >= totalStages) {
+      return Math.min(100, Math.round((0.85 + gateOpen * 0.15) * 100));
+    }
+
+    let partial = 0;
+    if (snap.currentStageIndex === 0) {
+      const targetC = snap.stages[0].targetC ?? 0.45;
+      const diffC = Math.abs(snap.cRatio - targetC);
+      partial = Math.max(0, Math.min(1, 1 - Math.max(0, diffC - tol) / 0.2));
+    } else if (snap.currentStageIndex === 1) {
+      const targetA = snap.stages[1].targetA ?? 0.55;
+      const diffA = Math.abs(snap.leftRatio - targetA);
+      partial = Math.max(0, Math.min(1, 1 - Math.max(0, diffA - tol) / 0.4));
+    } else {
+      const diffA = Math.abs(snap.leftRatio - snap.vesselA.targetLevel);
+      partial = Math.max(0, Math.min(1, 1 - Math.max(0, diffA - tol) / 0.2));
+    }
+    return Math.max(0, Math.min(99, Math.round(((doneStages + partial * 0.9) / totalStages) * 85)));
   }
 
   const diffA = Math.abs(snap.leftRatio - snap.vesselA.targetLevel);
@@ -669,7 +742,15 @@ function syncHudDisplay() {
   }
 
   if (hudElements.objectiveText) {
-    hudElements.objectiveText.textContent = gameState.objectiveText;
+    const cSnap = gameState.clepsydra ? gameState.clepsydra.getSnapshot() : null;
+    if (cSnap && cSnap.hasThirdReservoir && cSnap.stages) {
+      const activeStage = cSnap.stages[cSnap.currentStageIndex] || cSnap.stages[cSnap.stages.length - 1];
+      hudElements.objectiveText.textContent = cSnap.isGateUnlocked
+        ? 'All 3 Stages Done — Gate Unlocked!'
+        : `Stage ${cSnap.currentStageIndex + 1}/${cSnap.stages.length}: ${activeStage.shortLabel}`;
+    } else {
+      hudElements.objectiveText.textContent = gameState.objectiveText;
+    }
   }
 
   gameState.levelProgress = computeLevelProgress();
@@ -743,6 +824,32 @@ function syncHudDisplay() {
     }
   }
 
+  if (hudElements.waterGauges) {
+    hudElements.waterGauges.classList.toggle('has-three', Boolean(snapshot && snapshot.hasThirdReservoir));
+  }
+
+  if (hudElements.waterCGroup) {
+    const hasThird = Boolean(snapshot && snapshot.hasThirdReservoir);
+    hudElements.waterCGroup.hidden = !hasThird;
+    if (hasThird) {
+      const cPct = snapshot.cPercent;
+      const tCPct = snapshot.targetCPercent;
+      if (hudElements.waterCFill && hudElements.waterCValue) {
+        hudElements.waterCFill.style.width = `${cPct}%`;
+        hudElements.waterCValue.textContent = `${cPct}%`;
+      }
+      if (hudElements.waterCTrack) {
+        hudElements.waterCTrack.setAttribute('aria-valuenow', String(cPct));
+      }
+      if (hudElements.waterCTarget) {
+        hudElements.waterCTarget.textContent = `(T ${tCPct}%)`;
+      }
+      if (hudElements.waterCMarker) {
+        hudElements.waterCMarker.style.left = `${tCPct}%`;
+      }
+    }
+  }
+
   if (hudElements.matchStatus && snapshot && snapshot.match) {
     const match = snapshot.match;
     hudElements.matchStatus.textContent = match.message;
@@ -786,6 +893,26 @@ function syncSiphonUI() {
     siphonToggleBtn.setAttribute('aria-pressed', String(open));
     siphonToggleBtn.classList.toggle('nav-chip-active', open);
   }
+}
+
+/**
+ * Updates header Auxiliary Cistern Valve C button for Level 3 multi-reservoir chambers.
+ */
+function syncAuxValveUI() {
+  if (!auxValveToggleBtn) return;
+  const hasThird = Boolean(gameState.clepsydra && gameState.clepsydra.hasThirdReservoir);
+  auxValveToggleBtn.hidden = !hasThird;
+  if (!hasThird) return;
+
+  const isOpen = Boolean(gameState.clepsydra.auxConduit && gameState.clepsydra.auxConduit.isOpen);
+  const isSealed = Boolean(gameState.clepsydra.auxSealed);
+  auxValveToggleBtn.textContent = isSealed
+    ? '🔒 Valve C: Sealed'
+    : isOpen
+      ? '⚗ Valve C: Open'
+      : '⚗ Valve C: Closed';
+  auxValveToggleBtn.setAttribute('aria-pressed', String(isOpen && !isSealed));
+  auxValveToggleBtn.classList.toggle('nav-chip-active', isOpen && !isSealed);
 }
 
 /**
@@ -1031,11 +1158,13 @@ function triggerLevelWin() {
     return false;
   }
 
-  // Unlock next chamber upon completion (Level 1 -> Level 2, Level 2 -> Level 3)
+  // Unlock next chamber upon completion (1 -> 2, 2 -> 3, 3 -> 4)
   if (gameState.level === 1) {
     unlockChamber(2);
   } else if (gameState.level === 2) {
     unlockChamber(3);
+  } else if (gameState.level === 3) {
+    unlockChamber(4);
   }
 
   if (gameState.scoreManager) {
@@ -1051,6 +1180,7 @@ function triggerLevelWin() {
   syncHudDisplay();
   syncDripUI();
   syncSiphonUI();
+  syncAuxValveUI();
   syncWindUI();
   gameState.interactionBanner = 'Levels matched! Ancient gate unlocked!';
   showGameplayNotification('Gate unlocked! Ancient temple seal opening', 'success', '⛩', 2.4);
@@ -1146,12 +1276,52 @@ function toggleSiphonValve() {
     setGuideVisible(false);
   }
 
+  if (
+    gameState.clepsydra.hasThirdReservoir &&
+    gameState.clepsydra.stages &&
+    !gameState.clepsydra.stages[0].completed
+  ) {
+    gameState.interactionBanner = 'Stage 1 Active — Open Valve C (T or click Cistern C) to equalize B & C first';
+    showGameplayNotification('Complete Stage 1 (Valve C: T) before opening Main Siphon', 'warning', '⚗', 2.4);
+    if (window.TempleAudio) window.TempleAudio.playChime('back');
+    return;
+  }
+
   const isNowOpen = gameState.clepsydra.toggleSiphon();
   syncSiphonUI();
 
   gameState.interactionBanner = isNowOpen
     ? 'Siphon Valve Open — Vessel A & Vessel B equalize automatically'
     : 'Siphon Valve Closed — Vessels isolated for independent filling';
+
+  if (window.TempleAudio) {
+    window.TempleAudio.playChime('select');
+  }
+}
+
+/**
+ * Opens or closes the Auxiliary Cistern Valve connecting Cistern C and Vessel B.
+ */
+function toggleAuxValve() {
+  if (!gameState.clepsydra || !gameState.clepsydra.hasThirdReservoir || gameState.clepsydra.gate.isUnlocked || gameState.isFailed) {
+    return;
+  }
+  if (gameState.clepsydra.auxSealed) {
+    gameState.interactionBanner = 'Cistern C sealed at 45% — Proceed to Vessel A & B';
+    if (window.TempleAudio) window.TempleAudio.playChime('select');
+    return;
+  }
+
+  if (gameState.guideOpen) {
+    setGuideVisible(false);
+  }
+
+  const isNowOpen = gameState.clepsydra.toggleAuxValve();
+  syncAuxValveUI();
+
+  gameState.interactionBanner = isNowOpen
+    ? 'Auxiliary Valve C Open — Cistern C equalizing into Vessel B'
+    : 'Auxiliary Valve C Closed — Cistern flow paused';
 
   if (window.TempleAudio) {
     window.TempleAudio.playChime('select');
@@ -1175,7 +1345,7 @@ function goToNextChamber() {
 
 function maybeShowLevelIntro(levelNumber) {
   if (
-    (levelNumber === 1 || levelNumber === 2) &&
+    (levelNumber === 1 || levelNumber === 2 || levelNumber === 3) &&
     gameState.hasShownIntroForLevel !== levelNumber &&
     !gameState.isPaused &&
     (!gameState.stateManager || !gameState.stateManager.isOutcomeLocked())
@@ -1199,11 +1369,31 @@ function restartChamber() {
   }
 }
 
+const EXTRA_CISTERN_C_OBJECT = {
+  id: 'reservoir-c',
+  name: 'Cistern C',
+  hint: 'Click or press T to open Auxiliary Conduit (C ↔ B)',
+  x: 364,
+  y: 332,
+  w: 76,
+  h: 190,
+  centerX: 402,
+  centerY: 425
+};
+
+function getActiveInteractiveObjects() {
+  const base = window.TempleRenderer ? window.TempleRenderer.INTERACTIVE_OBJECTS : [];
+  if (gameState.clepsydra && gameState.clepsydra.hasThirdReservoir) {
+    return [...base, EXTRA_CISTERN_C_OBJECT];
+  }
+  return base;
+}
+
 /**
  * Looks up an interactive chamber element by its ID.
  */
 function getObjectById(objectId) {
-  const list = window.TempleRenderer ? window.TempleRenderer.INTERACTIVE_OBJECTS : [];
+  const list = getActiveInteractiveObjects();
   return list.find((item) => item.id === objectId) || null;
 }
 
@@ -1221,7 +1411,7 @@ function updateInteractionBanner(obj, actionVerb) {
  * Moves keyboard selection left (-1) or right (+1) across chamber elements.
  */
 function stepObjectSelection(direction) {
-  const list = window.TempleRenderer ? window.TempleRenderer.INTERACTIVE_OBJECTS : [];
+  const list = getActiveInteractiveObjects();
   if (list.length === 0) {
     return;
   }
@@ -1263,6 +1453,11 @@ function activateChamberObject(objectId, pulseX, pulseY) {
 
   if (obj.id === 'siphon-valve') {
     toggleSiphonValve();
+    return;
+  }
+
+  if (obj.id === 'reservoir-c') {
+    toggleAuxValve();
     return;
   }
 
@@ -1530,6 +1725,11 @@ function bindEventListeners() {
           toggleSiphonValve();
         }
         break;
+      case 'toggle-aux-valve':
+        if (gameState.activeScreen === 'gameplay' && !gameState.isPaused) {
+          toggleAuxValve();
+        }
+        break;
       case 'next-chamber':
         if (gameState.activeScreen === 'gameplay') {
           goToNextChamber();
@@ -1770,6 +1970,32 @@ function update(deltaTime) {
     }
     gameState.lastMatchStatus = matchStatus;
 
+    if (simResult.stageCompletedNow) {
+      const doneStage = simResult.stageCompletedNow;
+      const curChamber = CHAMBERS.find((c) => c.id === gameState.level);
+      if (
+        gameState.wind &&
+        curChamber &&
+        curChamber.stageMultipliers &&
+        gameState.clepsydra
+      ) {
+        const mult = curChamber.stageMultipliers[gameState.clepsydra.currentStageIndex] ?? 1;
+        gameState.wind.setStageMultiplier(mult);
+      }
+      syncAuxValveUI();
+      syncSiphonUI();
+      syncHudDisplay();
+      showGameplayNotification(
+        `Stage ${doneStage.id} Complete: ${doneStage.name}!`,
+        'success',
+        '✦',
+        2.5
+      );
+      if (window.TempleAudio) {
+        window.TempleAudio.playChime('confirm');
+      }
+    }
+
     if (simResult.unlockedNow) {
       gameState.notificationHistory.push({
         message: 'Water levels matched!',
@@ -1890,6 +2116,19 @@ function update(deltaTime) {
             matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
             stabilityLevel: balResult.stability.level,
             windPhase: wSnap ? wSnap.phase : 'breeze',
+            windDirection: wSnap ? wSnap.direction : 1,
+            isGateUnlocked: gateUnlocked,
+            isFailed: gameState.isFailed
+          });
+        } else if (gameState.level === 3 && window.TempleLevels.getLevel3ContextualHint) {
+          nextHint = window.TempleLevels.getLevel3ContextualHint({
+            currentStageIndex: cSnap ? cSnap.currentStageIndex : 0,
+            isAuxOpen: cSnap ? cSnap.isAuxOpen : false,
+            isSiphonOpen: cSnap ? cSnap.isSiphonOpen : false,
+            hasUsedDrip: gameState.hasUsedDrip,
+            rightRatio: cSnap ? cSnap.rightRatio : 0.25,
+            matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
+            stabilityLevel: balResult.stability.level,
             windDirection: wSnap ? wSnap.direction : 1,
             isGateUnlocked: gateUnlocked,
             isFailed: gameState.isFailed
@@ -2030,9 +2269,9 @@ function initGame() {
       canvas,
       stageWidth: window.TempleRenderer.STAGE_WIDTH,
       stageHeight: window.TempleRenderer.STAGE_HEIGHT,
-      getObjects: () => window.TempleRenderer.INTERACTIVE_OBJECTS,
+      getObjects: getActiveInteractiveObjects,
       findObjectAtStage: (stageX, stageY) => {
-        const objects = window.TempleRenderer ? window.TempleRenderer.INTERACTIVE_OBJECTS : [];
+        const objects = getActiveInteractiveObjects();
         if (gameState.collision) {
           return gameState.collision.findInteractiveObjectAt(stageX, stageY, objects, gameState.balance);
         }
@@ -2059,6 +2298,7 @@ function initGame() {
       },
       onToggleFlow: toggleWaterDrip,
       onToggleSiphon: toggleSiphonValve,
+      onToggleAuxValve: toggleAuxValve,
       onHoverChange: (hoveredId) => {
         gameState.hoveredObjectId = hoveredId;
         const targetObj = hoveredId ? getObjectById(hoveredId) : getObjectById(gameState.selectedObjectId);
@@ -2095,7 +2335,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 15 Level 2 (Desert Trial) initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 16 Level 3 (Forgotten Chamber) initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

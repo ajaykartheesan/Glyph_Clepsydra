@@ -40,6 +40,7 @@
       this.particleCount = Math.max(12, config.particleCount || 42);
       this.config = {
         enabled: Boolean(config.enabled),
+        mode: config.mode === 'subterranean' ? 'subterranean' : 'surface',
         baseStrength: clamp(config.baseStrength ?? 0.28, 0, 1),
         gustStrength: clamp(config.gustStrength ?? 0.85, 0, 1),
         gustPeriod: Math.max(4, config.gustPeriod ?? 11.0),
@@ -49,7 +50,12 @@
         crystalPushGain: config.crystalPushGain ?? 0.42,
         beamTorqueGain: config.beamTorqueGain ?? 0.22
       };
+      this.stageMultiplier = 1;
       this.reset();
+    }
+
+    setStageMultiplier(mult) {
+      this.stageMultiplier = clamp(Number(mult) || 1, 0.4, 1.8);
     }
 
     /**
@@ -57,6 +63,7 @@
      */
     reset() {
       this.elapsedTime = 0;
+      this.stageMultiplier = 1;
       this.direction = this.config.enabled ? 1 : 0;
       this.strength = this.config.enabled ? this.config.baseStrength : 0;
       this.phase = this.config.enabled ? 'breeze' : 'calm';
@@ -87,7 +94,7 @@
      */
     getSignedForce() {
       if (!this.config.enabled) return 0;
-      return this.direction * this.strength;
+      return clamp(this.direction * this.strength * this.stageMultiplier, -1, 1);
     }
 
     /**
@@ -204,6 +211,7 @@
 
       return {
         enabled: this.config.enabled,
+        mode: this.config.mode,
         direction: this.direction,
         strength: this.strength,
         strengthPercent: pct,

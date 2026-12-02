@@ -166,12 +166,18 @@
   /**
    * Draws the full-bleed ancient sandstone temple chamber background (Layer 1).
    */
-  function drawTempleBackdrop(ctx, width, height, time) {
-    // Base vertical sandstone shadow gradient
+  function drawTempleBackdrop(ctx, width, height, time, isUnderground = false) {
+    // Base vertical sandstone / subterranean basalt shadow gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#2e2015');
-    bgGrad.addColorStop(0.5, '#1e140d');
-    bgGrad.addColorStop(1, '#110b07');
+    if (isUnderground) {
+      bgGrad.addColorStop(0, '#16110e');
+      bgGrad.addColorStop(0.5, '#120d0a');
+      bgGrad.addColorStop(1, '#080605');
+    } else {
+      bgGrad.addColorStop(0, '#2e2015');
+      bgGrad.addColorStop(0.5, '#1e140d');
+      bgGrad.addColorStop(1, '#110b07');
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
@@ -213,8 +219,12 @@
     }
     ctx.restore();
 
-    // Gentle volumetric sunlight rays streaming through upper temple vents
-    drawSunlightRays(ctx, width, height, time);
+    // Volumetric sunlight rays for surface chambers, or cool arcane shafts for underground vault
+    if (isUnderground) {
+      drawSubterraneanVaultGlow(ctx, width, height, time);
+    } else {
+      drawSunlightRays(ctx, width, height, time);
+    }
 
     // Outer vignette to frame the chamber depth
     const vignette = ctx.createRadialGradient(
@@ -259,6 +269,112 @@
       ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  /**
+   * Draws cool subterranean arcane shafts for underground Level 3 (Forgotten Chamber).
+   */
+  function drawSubterraneanVaultGlow(ctx, width, height, time) {
+    ctx.save();
+    const glow = ctx.createRadialGradient(width * 0.42, height * 0.35, 30, width * 0.42, height * 0.45, Math.max(width, height) * 0.55);
+    const pulse = 0.09 + Math.sin(time * 1.1) * 0.02;
+    glow.addColorStop(0, `rgba(56, 189, 248, ${pulse})`);
+    glow.addColorStop(0.55, 'rgba(212, 166, 74, 0.04)');
+    glow.addColorStop(1, 'rgba(8, 12, 18, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  /**
+   * Draws underground ceiling stone relief, ancient forgotten gears, wall carvings,
+   * glowing cavern glyphs, and Auxiliary Cistern Conduit C <-> B.
+   */
+  function drawUndergroundForgottenDetails(ctx, auxConduit, auxSealed, time) {
+    ctx.save();
+
+    // 1. Carved underground stalactite ceiling teeth along upper lintel
+    ctx.fillStyle = '#251a12';
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.25)';
+    ctx.lineWidth = 1;
+    for (let x = 90; x < STAGE_WIDTH - 90; x += 130) {
+      ctx.beginPath();
+      ctx.moveTo(x - 16, 62);
+      ctx.lineTo(x, 88);
+      ctx.lineTo(x + 16, 62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 2. Forgotten bronze clockwork gear mechanism etched on rear wall behind Cistern C
+    const gearX = 402;
+    const gearY = 236;
+    const spin = time * (auxConduit && auxConduit.isOpen ? 0.9 : 0.12);
+    ctx.save();
+    ctx.translate(gearX, gearY);
+    ctx.rotate(spin);
+    ctx.strokeStyle = auxSealed ? 'rgba(52, 211, 153, 0.45)' : 'rgba(212, 166, 74, 0.38)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let t = 0; t < 8; t++) {
+      const a = (t * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+      ctx.lineTo(Math.cos(a) * 41, Math.sin(a) * 41);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Glowing cyan subterranean circuit glyphs connecting gear to Cistern C
+    const pulse = 0.4 + Math.sin(time * 2.3) * 0.2;
+    ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(gearX, gearY + 38);
+    ctx.lineTo(gearX, 318);
+    ctx.stroke();
+
+    // 3. Auxiliary Bronze Conduit connecting Cistern C (x=402) <-> Vessel B (x=845)
+    if (auxConduit) {
+      const pts = auxConduit.getPathPoints();
+      const flowRate = auxConduit.flowRate || 0;
+      const isFlowing = auxConduit.isOpen && !auxSealed && Math.abs(flowRate) > 0.01;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#5c4123';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = auxSealed
+        ? 'rgba(52, 211, 153, 0.65)'
+        : auxConduit.isOpen
+          ? 'rgba(56, 189, 248, 0.85)'
+          : 'rgba(212, 166, 74, 0.35)';
+      ctx.lineWidth = isFlowing ? 3.5 : 2;
+      ctx.stroke();
+
+      if (isFlowing) {
+        ctx.strokeStyle = '#e0f7ff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 18]);
+        ctx.lineDashOffset = -auxConduit.flowPhase;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
     ctx.restore();
   }
 
@@ -1851,12 +1967,15 @@
     }
 
     ctx.save();
-    const { particles, strength, direction, phase } = windSnap;
+    const { particles, strength, direction, phase, mode } = windSnap;
+    const isSubterranean = mode === 'subterranean';
     const isGust = phase === 'gust';
 
-    // Subtle warm desert haze sweep during active gusts (kept light so objects remain legible)
+    // Subtle haze sweep during active gusts (cool slate mist underground vs warm sand haze above)
     if (isGust && strength > 0.35) {
-      ctx.fillStyle = `rgba(212, 166, 74, ${(strength - 0.35) * 0.09})`;
+      ctx.fillStyle = isSubterranean
+        ? `rgba(56, 189, 248, ${(strength - 0.35) * 0.06})`
+        : `rgba(212, 166, 74, ${(strength - 0.35) * 0.09})`;
       ctx.fillRect(20, 62, STAGE_WIDTH - 40, FLOOR_Y - 62);
     }
 
@@ -1866,7 +1985,9 @@
     // Sweeping wind streamlines during warning / gust bursts
     if ((isGust || phase === 'warning') && strength > 0.25) {
       const waveAlpha = isGust ? 0.22 + strength * 0.14 : 0.11;
-      ctx.strokeStyle = `rgba(245, 214, 130, ${waveAlpha})`;
+      ctx.strokeStyle = isSubterranean
+        ? `rgba(140, 228, 255, ${waveAlpha})`
+        : `rgba(245, 214, 130, ${waveAlpha})`;
       ctx.lineWidth = isGust ? 1.8 : 1.1;
       const offsetShift = ((windSnap.particles[0] ? windSnap.particles[0].x : 0) % 240) * dir;
       for (let w = 0; w < 3; w++) {
@@ -1883,9 +2004,15 @@
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       const alpha = Math.min(0.85, p.alpha * (0.55 + strength * 0.85));
-      ctx.strokeStyle = isGust
-        ? `rgba(245, 214, 130, ${alpha})`
-        : `rgba(232, 200, 151, ${alpha * 0.8})`;
+      if (isSubterranean) {
+        ctx.strokeStyle = isGust
+          ? `rgba(155, 231, 255, ${alpha * 0.9})`
+          : `rgba(201, 158, 103, ${alpha * 0.7})`;
+      } else {
+        ctx.strokeStyle = isGust
+          ? `rgba(245, 214, 130, ${alpha})`
+          : `rgba(232, 200, 151, ${alpha * 0.8})`;
+      }
       ctx.lineWidth = p.size * (isGust ? 0.95 : 0.75);
 
       ctx.beginPath();
@@ -1957,8 +2084,10 @@
     const splashes = network ? network.splashes : [];
     const isDripActive = network ? network.isDripActive : false;
 
-    // 1. Draw full-bleed sandstone backdrop and floating dust motes
-    drawTempleBackdrop(ctx, width, height, elapsedTime);
+    const isUnderground = Boolean(state.level === 3 || (network && network.hasThirdReservoir));
+
+    // 1. Draw full-bleed sandstone / underground backdrop and floating dust motes
+    drawTempleBackdrop(ctx, width, height, elapsedTime, isUnderground);
     if (!settings || settings.particlesEnabled !== false) {
       drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
     }
@@ -1972,27 +2101,55 @@
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
-    // 3. Draw temple architecture, stone floor, siphon connection, and wind erosion wear
+    // 3. Draw temple architecture, stone floor, siphon connection, and underground details
     drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
+    if (isUnderground) {
+      drawUndergroundForgottenDetails(
+        ctx,
+        network ? network.auxConduit : null,
+        Boolean(network && network.auxSealed),
+        elapsedTime
+      );
+    }
     drawTempleErosion(ctx, windSnap);
 
-    // 4. Draw Vessel A, Obelisk, Tilting Beam + Crystal Assembly, Vessel B, and Ancient Gate
+    // 4. Draw Vessel A, Obelisk, optional Cistern C, Tilting Beam + Crystal, Vessel B, and Ancient Gate
     drawWaterVessel(ctx, vesselA, elapsedTime, tolerance);
     drawDripSpout(ctx, dripper, elapsedTime);
     drawDroplets(ctx, droplets);
     drawSplashes(ctx, splashes);
 
     drawObelisk(ctx, 315, elapsedTime);
+    if (network && network.hasThirdReservoir && network.vesselC) {
+      drawWaterVessel(ctx, network.vesselC, elapsedTime, tolerance);
+    }
     drawBalanceAssembly(ctx, balanceSnap, elapsedTime);
     drawWaterVessel(ctx, vesselB, elapsedTime, tolerance);
     drawAncientGate(ctx, 1045, gate, elapsedTime);
 
-    // 5. Draw desert wind sand particles & gust bursts across the chamber
+    // 5. Draw desert wind / cavern draft particles across the chamber
     drawSandParticles(ctx, windSnap);
 
-    // 5. Draw interactive hover/focus brackets, pulses, and interaction prompt
-    for (let i = 0; i < INTERACTIVE_OBJECTS.length; i++) {
-      const obj = INTERACTIVE_OBJECTS[i];
+    // 6. Draw interactive hover/focus brackets, pulses, and interaction prompt
+    const activeObjects =
+      network && network.hasThirdReservoir
+        ? [
+            ...INTERACTIVE_OBJECTS,
+            {
+              id: 'reservoir-c',
+              name: 'Cistern C',
+              hint: 'Click or press T to open Auxiliary Conduit (C ↔ B)',
+              x: 364,
+              y: 332,
+              w: 76,
+              h: 190,
+              centerX: 402,
+              centerY: 425
+            }
+          ]
+        : INTERACTIVE_OBJECTS;
+    for (let i = 0; i < activeObjects.length; i++) {
+      const obj = activeObjects[i];
       const isSelected = obj.id === selectedObjectId;
       const isHovered = obj.id === hoveredObjectId;
       if (isSelected || isHovered) {

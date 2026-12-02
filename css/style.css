@@ -1264,6 +1264,16 @@ kbd {
   gap: 0.75rem;
 }
 
+.water-gauges.has-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.water-gauge[hidden],
+.nav-chip-btn[hidden] {
+  display: none;
+}
+
 .water-gauge {
   display: flex;
   flex-direction: column;

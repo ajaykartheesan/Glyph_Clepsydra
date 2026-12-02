@@ -48,6 +48,7 @@
     if (event.code === 'KeyP' || key === 'p') return 'pause';
     if (event.code === 'KeyF' || key === 'f') return 'flow';
     if (event.code === 'KeyG' || key === 'g') return 'siphon';
+    if (event.code === 'KeyT' || key === 't') return 'aux-valve';
     if (event.code === 'KeyQ' || key === 'q') return 'tilt-left';
     if (event.code === 'KeyE' || key === 'e') return 'tilt-right';
     return null;
@@ -73,6 +74,7 @@
       onTogglePause,
       onToggleFlow,
       onToggleSiphon,
+      onToggleAuxValve,
       onHoverChange,
       onCanvasClick,
       onAxesChange,
@@ -239,6 +241,12 @@
       if (action === 'siphon') {
         event.preventDefault();
         if (onToggleSiphon) onToggleSiphon();
+        return;
+      }
+
+      if (action === 'aux-valve') {
+        event.preventDefault();
+        if (onToggleAuxValve) onToggleAuxValve();
         return;
       }
 

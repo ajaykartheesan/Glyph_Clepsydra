@@ -496,6 +496,21 @@
         portOffsetY: -50
       });
 
+      this.vesselC = new WaterVessel({
+        id: 'reservoir-c',
+        code: 'C',
+        label: 'Cistern C',
+        variant: 'chalice',
+        x: config.vesselCX || 402,
+        baseY: floorY,
+        width: 68,
+        height: 148,
+        waterLevel: config.cWater ?? 0.65,
+        targetLevel: config.targetC ?? 0.45,
+        portSide: 'right',
+        portOffsetY: -44
+      });
+
       this.dripper = new WaterDripper({
         x: this.vesselA.x,
         y: config.spoutY || 262,
@@ -514,11 +529,24 @@
         isOpen: config.siphonOpen !== false
       });
 
+      this.auxConduit = new SiphonConnection({
+        id: 'conduit-cb',
+        sourceVessel: this.vesselC,
+        targetVessel: this.vesselB,
+        trenchY: floorY + 34,
+        flowSpeed: config.auxSpeed || 9.5,
+        isOpen: false
+      });
+
       this.gate = new AncientGate({
         x: config.gateX || 1045,
         baseY: floorY
       });
 
+      this.hasThirdReservoir = false;
+      this.auxSealed = false;
+      this.stages = null;
+      this.currentStageIndex = 0;
       this.droplets = [];
       this.splashes = [];
       this.isCompleted = false;
@@ -526,7 +554,7 @@
     }
 
     /**
-     * Compares Vessel A and Vessel B levels against their configured targets and tolerance.
+     * Compares Vessel A, Vessel B (and Reservoir C / stages if enabled) against targets.
      */
     evaluateMatch() {
       const tol = this.tolerance;
@@ -540,7 +568,14 @@
 
       const aState = getVesselState(diffA);
       const bState = getVesselState(diffB);
-      const isMatched = aState === 'matched' && bState === 'matched';
+      let cState = 'matched';
+      if (this.hasThirdReservoir) {
+        const diffC = this.vesselC.waterLevel - this.vesselC.targetLevel;
+        cState = getVesselState(diffC);
+      }
+
+      const allStagesDone = !this.stages || this.stages.every((s) => s.completed);
+      const isMatched = aState === 'matched' && bState === 'matched' && cState === 'matched' && allStagesDone;
 
       if (this.gate.isUnlocked) {
         return {
@@ -548,6 +583,7 @@
           message: 'Ancient gate unlocked!',
           aState: 'matched',
           bState: 'matched',
+          cState: 'matched',
           isMatched: true
         };
       }
@@ -558,16 +594,30 @@
           message: 'Levels matched!',
           aState,
           bState,
+          cState,
           isMatched: true
         };
       }
 
-      if (aState === 'too_high' || bState === 'too_high') {
+      if (aState === 'too_high' || bState === 'too_high' || (this.hasThirdReservoir && cState === 'too_high' && !this.stages)) {
         return {
           status: 'too_high',
           message: 'Water level too high',
           aState,
           bState,
+          cState,
+          isMatched: false
+        };
+      }
+
+      if (this.hasThirdReservoir && this.stages) {
+        const curStage = this.stages[this.currentStageIndex] || this.stages[this.stages.length - 1];
+        return {
+          status: 'too_low',
+          message: `Stage ${this.currentStageIndex + 1}/${this.stages.length}: ${curStage.shortLabel}`,
+          aState,
+          bState,
+          cState,
           isMatched: false
         };
       }
@@ -577,6 +627,7 @@
         message: 'Water level too low',
         aState,
         bState,
+        cState,
         isMatched: false
       };
     }
@@ -605,6 +656,9 @@
       if (this.gate.isUnlocked) {
         return this.siphon.isOpen;
       }
+      if (this.hasThirdReservoir && this.stages && !this.stages[0].completed && open) {
+        return false;
+      }
       return this.siphon.setOpen(open);
     }
 
@@ -612,7 +666,24 @@
       if (this.gate.isUnlocked) {
         return this.siphon.isOpen;
       }
+      if (this.hasThirdReservoir && this.stages && !this.stages[0].completed && !this.siphon.isOpen) {
+        return false;
+      }
       return this.siphon.toggleOpen();
+    }
+
+    setAuxOpen(open) {
+      if (!this.hasThirdReservoir || this.gate.isUnlocked || this.auxSealed) {
+        return this.auxConduit.isOpen;
+      }
+      return this.auxConduit.setOpen(open);
+    }
+
+    toggleAuxValve() {
+      if (!this.hasThirdReservoir || this.gate.isUnlocked || this.auxSealed) {
+        return this.auxConduit.isOpen;
+      }
+      return this.auxConduit.toggleOpen();
     }
 
     /**
@@ -633,6 +704,33 @@
         targetLevel: chamber.targetRight ?? chamber.targetWater ?? 0.5,
         capacity: chamber.capacity ?? 100
       });
+
+      this.hasThirdReservoir = Boolean(chamber.hasThirdReservoir && chamber.vesselC);
+      this.auxSealed = false;
+      this.currentStageIndex = 0;
+
+      if (this.hasThirdReservoir) {
+        this.vesselC.configure({
+          waterLevel: chamber.vesselC.waterLevel ?? 0.65,
+          targetLevel: chamber.vesselC.targetLevel ?? 0.45,
+          capacity: chamber.capacity ?? 100
+        });
+        this.auxConduit.configure({
+          siphonSpeed: chamber.auxSpeed ?? 9.5,
+          siphonOpen: false
+        });
+        this.auxConduit.flowRate = 0;
+        this.auxConduit.flowPhase = 0;
+        this.stages = Array.isArray(chamber.stages)
+          ? chamber.stages.map((s) => ({ ...s, completed: false }))
+          : null;
+      } else {
+        this.auxConduit.setOpen(false);
+        this.auxConduit.flowRate = 0;
+        this.auxConduit.flowPhase = 0;
+        this.stages = null;
+      }
+
       this.dripper.configure({
         dripRate: chamber.dripRate,
         dropInterval: chamber.dropInterval
@@ -671,6 +769,9 @@
 
       this.vesselA.surfaceAgitation = Math.max(0, this.vesselA.surfaceAgitation - dt * 1.4);
       this.vesselB.surfaceAgitation = Math.max(0, this.vesselB.surfaceAgitation - dt * 1.4);
+      if (this.hasThirdReservoir) {
+        this.vesselC.surfaceAgitation = Math.max(0, this.vesselC.surfaceAgitation - dt * 1.4);
+      }
 
       for (let i = this.splashes.length - 1; i >= 0; i--) {
         if (!this.splashes[i].update(dt)) {
@@ -713,6 +814,56 @@
         waterChanged = true;
       }
 
+      // Transfer water through optional 3rd reservoir conduit (C <-> B) when active
+      let stageCompletedNow = null;
+      if (this.hasThirdReservoir) {
+        const auxTransferred = this.auxConduit.updateFlow(
+          dt,
+          this.auxConduit.isOpen && !this.auxSealed && !this.gate.isUnlocked
+        );
+        if (auxTransferred !== 0) {
+          waterChanged = true;
+        }
+
+        if (this.stages && !this.gate.isUnlocked) {
+          const tol = this.tolerance;
+          if (this.currentStageIndex === 0 && !this.stages[0].completed) {
+            const s1 = this.stages[0];
+            if (
+              Math.abs(this.vesselB.waterLevel - (s1.targetB ?? 0.45)) <= tol &&
+              Math.abs(this.vesselC.waterLevel - (s1.targetC ?? 0.45)) <= tol
+            ) {
+              s1.completed = true;
+              this.auxSealed = true;
+              this.auxConduit.setOpen(false);
+              this.auxConduit.flowRate = 0;
+              this.currentStageIndex = 1;
+              stageCompletedNow = { ...s1 };
+            }
+          } else if (this.currentStageIndex === 1 && !this.stages[1].completed) {
+            const s2 = this.stages[1];
+            if (
+              Math.abs(this.vesselA.waterLevel - (s2.targetA ?? 0.55)) <= tol &&
+              Math.abs(this.vesselB.waterLevel - (s2.targetB ?? 0.55)) <= tol
+            ) {
+              s2.completed = true;
+              this.currentStageIndex = 2;
+              stageCompletedNow = { ...s2 };
+            }
+          } else if (this.currentStageIndex === 2 && !this.stages[2].completed) {
+            const s3 = this.stages[2];
+            if (
+              Math.abs(this.vesselA.waterLevel - this.vesselA.targetLevel) <= tol &&
+              Math.abs(this.vesselB.waterLevel - this.vesselB.targetLevel) <= tol &&
+              Math.abs(this.vesselC.waterLevel - this.vesselC.targetLevel) <= tol
+            ) {
+              s3.completed = true;
+              stageCompletedNow = { ...s3 };
+            }
+          }
+        }
+      }
+
       // Check water-level matching condition and trigger Ancient Gate once
       let unlockedNow = false;
       const preMatch = this.evaluateMatch();
@@ -721,6 +872,7 @@
         if (unlockedNow) {
           this.setDripActive(false);
           this.siphon.flowRate = 0;
+          this.auxConduit.flowRate = 0;
           this.isCompleted = true;
         }
       }
@@ -731,6 +883,7 @@
         splashed,
         waterChanged,
         unlockedNow,
+        stageCompletedNow,
         match: this.evaluateMatch()
       };
     }
@@ -743,23 +896,33 @@
       return {
         vesselA: this.vesselA,
         vesselB: this.vesselB,
+        vesselC: this.hasThirdReservoir ? this.vesselC : null,
         dripper: this.dripper,
         siphon: this.siphon,
+        auxConduit: this.hasThirdReservoir ? this.auxConduit : null,
         gate: this.gate,
         droplets: this.droplets,
         splashes: this.splashes,
+        hasThirdReservoir: this.hasThirdReservoir,
+        auxSealed: this.auxSealed,
+        stages: this.stages ? this.stages.map((s) => ({ ...s })) : null,
+        currentStageIndex: this.currentStageIndex,
         isDripActive: this.dripper.isActive,
         isSiphonOpen: this.siphon.isOpen,
+        isAuxOpen: this.hasThirdReservoir ? this.auxConduit.isOpen : false,
         isGateUnlocked: this.gate.isUnlocked,
         isCompleted: this.isCompleted,
         tolerance: this.tolerance,
         match,
         leftRatio: this.vesselA.waterLevel,
         rightRatio: this.vesselB.waterLevel,
+        cRatio: this.hasThirdReservoir ? this.vesselC.waterLevel : 0,
         leftPercent: this.vesselA.getPercentage(),
         rightPercent: this.vesselB.getPercentage(),
+        cPercent: this.hasThirdReservoir ? this.vesselC.getPercentage() : 0,
         targetLeftPercent: Math.round(this.vesselA.targetLevel * 100),
-        targetRightPercent: Math.round(this.vesselB.targetLevel * 100)
+        targetRightPercent: Math.round(this.vesselB.targetLevel * 100),
+        targetCPercent: this.hasThirdReservoir ? Math.round(this.vesselC.targetLevel * 100) : 0
       };
     }
   }
