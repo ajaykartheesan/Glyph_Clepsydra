@@ -303,6 +303,8 @@ const guideLiveHint = document.getElementById('guide-live-hint');
 
 let gameController = null;
 let audioGestureUnlocked = false;
+let lastStabilityUiKey = '';
+let lastWindUiKey = '';
 
 /**
  * Unlocks saved background music playback once on the user's first click or keydown.
@@ -515,26 +517,34 @@ function syncSettingsUI(allowStartMusic) {
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
 
-  // Size menu background canvas to full viewport
+  // Size menu background canvas to full viewport cleanly without redundant reallocations
   if (menuBgCanvas && menuCtx) {
     const vw = Math.max(1, window.innerWidth);
     const vh = Math.max(1, window.innerHeight);
+    const targetW = Math.floor(vw * dpr);
+    const targetH = Math.floor(vh * dpr);
     gameState.menuWidth = vw;
     gameState.menuHeight = vh;
-    menuBgCanvas.width = Math.floor(vw * dpr);
-    menuBgCanvas.height = Math.floor(vh * dpr);
-    menuCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (menuBgCanvas.width !== targetW || menuBgCanvas.height !== targetH) {
+      menuBgCanvas.width = targetW;
+      menuBgCanvas.height = targetH;
+      menuCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
 
-  // Size gameplay canvas to its central stage container
+  // Size gameplay canvas to its central stage container without redundant reallocations
   if (canvas && ctx) {
     const stageW = canvasStage && canvasStage.clientWidth > 0 ? canvasStage.clientWidth : window.innerWidth;
     const stageH = canvasStage && canvasStage.clientHeight > 0 ? canvasStage.clientHeight : window.innerHeight;
+    const targetW = Math.floor(Math.max(1, stageW) * dpr);
+    const targetH = Math.floor(Math.max(1, stageH) * dpr);
     gameState.width = Math.max(1, stageW);
     gameState.height = Math.max(1, stageH);
-    canvas.width = Math.floor(gameState.width * dpr);
-    canvas.height = Math.floor(gameState.height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
 }
 
@@ -790,6 +800,8 @@ function loadLevel(levelNumber, options = {}) {
   gameState.lastCollision = null;
   gameState.lastMatchStatus = '';
   gameState.lastStabilityLevel = 'stable';
+  lastStabilityUiKey = '';
+  lastWindUiKey = '';
   gameState.lastWindPhase = gameState.wind ? gameState.wind.phase : 'calm';
   gameState.hasUsedDrip = false;
   gameState.idleDripSeconds = 0;
@@ -1156,6 +1168,11 @@ function syncStabilityUI() {
   const snap = gameState.balance.getSnapshot();
   const stability = snap.stability;
   const pct = stability.stabilityPercent;
+  const nextKey = `${snap.angleDegrees.toFixed(1)}|${pct}|${stability.level}|${snap.hasFallen}`;
+  if (nextKey === lastStabilityUiKey) {
+    return;
+  }
+  lastStabilityUiKey = nextKey;
 
   if (hudElements.beamAngle) {
     const sign = snap.angleDegrees > 0 ? '+' : '';
@@ -1209,6 +1226,12 @@ function syncWindUI() {
       };
 
   const pct = snap.strengthPercent || 0;
+  const isLocked = Boolean(gameState.clepsydra && gameState.clepsydra.gate.isUnlocked);
+  const nextWindKey = `${gameState.level}|${snap.enabled}|${snap.directionLabel}|${pct}|${snap.phase}|${snap.warningMessage}|${gameState.activeScreen}|${gameState.isPaused}|${gameState.isFailed}|${isLocked}`;
+  if (nextWindKey === lastWindUiKey) {
+    return;
+  }
+  lastWindUiKey = nextWindKey;
 
   if (hudElements.windDirection) {
     hudElements.windDirection.textContent = snap.directionLabel;
@@ -1520,8 +1543,12 @@ function triggerGameOver(reason = 'crystal_fell') {
   if (gameState.clepsydra) {
     gameState.clepsydra.setDripActive(false);
     gameState.clepsydra.setSiphonOpen(false);
+    if (gameState.clepsydra.hasThirdReservoir && typeof gameState.clepsydra.setAuxOpen === 'function') {
+      gameState.clepsydra.setAuxOpen(false);
+    }
     syncDripUI();
     syncSiphonUI();
+    syncAuxValveUI();
   }
   syncStabilityUI();
   syncWindUI();
@@ -2806,12 +2833,17 @@ function initGame() {
   resizeCanvas();
 
   window.addEventListener('resize', resizeCanvas);
+  document.addEventListener('visibilitychange', () => {
+    if (window.TempleAudio && typeof window.TempleAudio.setHidden === 'function') {
+      window.TempleAudio.setHidden(Boolean(document.hidden));
+    }
+  });
 
   gameState.isRunning = true;
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 18 — Sound Effects, Adaptive Music & Advanced Animations initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 19 (Phase 18 Audio/Anim Ready) — QA Stabilized & Responsive initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

@@ -13,7 +13,10 @@
   let motifStep = 0;
   let hasUserInteracted = false;
   let isPausedState = false;
+  let isHiddenState = false;
   let activeMusicTheme = 'calm';
+  let cachedNoiseBuffer = null;
+  let cachedNoiseRate = 0;
 
   const lastSfxTimes = Object.create(null);
   const sfxPlayCounts = Object.create(null);
@@ -150,7 +153,7 @@
    * Computes final ambient music gain based on settings and pause state.
    */
   function getMusicGainValue() {
-    if (!currentSettings.musicEnabled || isPausedState) {
+    if (!currentSettings.musicEnabled || isPausedState || isHiddenState) {
       return 0;
     }
     const preset = THEME_CONFIGS[activeMusicTheme] || THEME_CONFIGS.calm;
@@ -288,6 +291,19 @@
     isPausedState = next;
     syncAmbientMusic();
     return isPausedState;
+  }
+
+  /**
+   * Freezes/restores ambient music cleanly when the browser tab loses or regains visibility.
+   */
+  function setHidden(hidden) {
+    const next = Boolean(hidden);
+    if (isHiddenState === next) {
+      return isHiddenState;
+    }
+    isHiddenState = next;
+    syncAmbientMusic();
+    return isHiddenState;
   }
 
   /**
@@ -470,15 +486,18 @@
     try {
       const duration = 1.05;
       const sampleRate = ctx.sampleRate || 44100;
-      const frameCount = Math.max(1, Math.floor(sampleRate * duration));
-      const buffer = ctx.createBuffer(1, frameCount, sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < frameCount; i++) {
-        data[i] = Math.random() * 2 - 1;
+      if (!cachedNoiseBuffer || cachedNoiseRate !== sampleRate) {
+        const frameCount = Math.max(1, Math.floor(sampleRate * duration));
+        cachedNoiseBuffer = ctx.createBuffer(1, frameCount, sampleRate);
+        const data = cachedNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < frameCount; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        cachedNoiseRate = sampleRate;
       }
 
       const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
+      noise.buffer = cachedNoiseBuffer;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
@@ -579,6 +598,7 @@
       theme: activeMusicTheme,
       themeName: (THEME_CONFIGS[activeMusicTheme] && THEME_CONFIGS[activeMusicTheme].name) || 'Sanctuary Calm',
       isPaused: isPausedState,
+      isHidden: isHiddenState,
       hasUserInteracted,
       musicGain: getMusicGainValue(),
       settings: { ...currentSettings },
@@ -592,6 +612,7 @@
     updateSettings,
     setMusicTheme,
     setPaused,
+    setHidden,
     playChime,
     playSiphonFlow,
     playGateUnlock,

@@ -83,6 +83,7 @@
 
     const pressedDirections = new Set();
     let pointerTilt = 0;
+    let lastTouchTime = 0;
     const pointer = {
       inside: false,
       stageX: 0,
@@ -341,23 +342,42 @@
     }
 
     /**
-     * Applies continuous beam tilt while holding mouse down on left/right beam halves.
+     * Applies continuous beam tilt while holding pointer/touch on left/right beam halves.
      */
-    function handleCanvasMouseDown(event) {
-      if (!isGameplayActive() || event.button !== 0) {
-        return;
-      }
-      const pos = clientToStage(event.clientX, event.clientY);
+    function applyBeamTiltAtStagePos(pos) {
       const hit = findObjectAt(pos.x, pos.y);
       if (hit && hit.id === 'tilting-beam') {
         const offset = pos.x - hit.centerX;
         if (Math.abs(offset) > 16) {
           setPointerTilt(offset > 0 ? 1 : -1);
+          return true;
         }
       }
+      return false;
+    }
+
+    function handleCanvasMouseDown(event) {
+      if (!isGameplayActive() || event.button !== 0 || Date.now() - lastTouchTime < 600) {
+        return;
+      }
+      applyBeamTiltAtStagePos(clientToStage(event.clientX, event.clientY));
     }
 
     function handleMouseUp() {
+      setPointerTilt(0);
+    }
+
+    function handleCanvasTouchStart(event) {
+      if (!isGameplayActive() || !event.touches || event.touches.length === 0) {
+        return;
+      }
+      lastTouchTime = Date.now();
+      const touch = event.touches[0];
+      applyBeamTiltAtStagePos(clientToStage(touch.clientX, touch.clientY));
+    }
+
+    function handleCanvasTouchEnd() {
+      lastTouchTime = Date.now();
       setPointerTilt(0);
     }
 
@@ -401,6 +421,9 @@
       canvas.addEventListener('mousemove', handleMouseMove);
       canvas.addEventListener('mouseleave', handleMouseLeave);
       canvas.addEventListener('mousedown', handleCanvasMouseDown);
+      canvas.addEventListener('touchstart', handleCanvasTouchStart, { passive: true });
+      canvas.addEventListener('touchend', handleCanvasTouchEnd, { passive: true });
+      canvas.addEventListener('touchcancel', handleCanvasTouchEnd, { passive: true });
       canvas.addEventListener('click', handleCanvasClick);
     }
 
