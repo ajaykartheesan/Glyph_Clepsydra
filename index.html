@@ -70,7 +70,7 @@
         </nav>
 
         <p class="menu-status-line">
-          Selected Chamber: <strong id="menu-selected-chamber">01 — Hall of First Flow</strong>
+          Selected Chamber: <strong id="menu-selected-chamber">01 — Awakening</strong>
         </p>
       </div>
     </section>
@@ -96,18 +96,18 @@
           <button type="button" class="level-card is-selected" data-level="1" role="listitem">
             <div class="level-card-top">
               <span class="level-num">CHAMBER 01</span>
-              <span class="level-badge">READY</span>
+              <span class="level-badge">UNLOCKED</span>
             </div>
-            <h3 class="level-name">Hall of First Flow</h3>
-            <p class="level-desc">Learn the dual water-clock vessels and open the outer sanctuary gate.</p>
-            <span class="level-meta">Difficulty: Apprentice</span>
+            <h3 class="level-name">Awakening</h3>
+            <p class="level-desc">Activate the ancient gate by correctly managing the two-node clepsydra water network.</p>
+            <span class="level-meta">Difficulty: Easy • Wind: Calm</span>
           </button>
 
           <!-- Level 2 -->
-          <button type="button" class="level-card" data-level="2" role="listitem">
+          <button type="button" class="level-card is-locked" data-level="2" role="listitem">
             <div class="level-card-top">
               <span class="level-num">CHAMBER 02</span>
-              <span class="level-badge">PREVIEW</span>
+              <span class="level-badge">LOCKED</span>
             </div>
             <h3 class="level-name">Bridge of Equilibrium</h3>
             <p class="level-desc">Coordinate water weight across the bronze tilting beam and glyph obelisk.</p>
@@ -115,10 +115,10 @@
           </button>
 
           <!-- Level 3 -->
-          <button type="button" class="level-card" data-level="3" role="listitem">
+          <button type="button" class="level-card is-locked" data-level="3" role="listitem">
             <div class="level-card-top">
               <span class="level-num">CHAMBER 03</span>
-              <span class="level-badge">PREVIEW</span>
+              <span class="level-badge">LOCKED</span>
             </div>
             <h3 class="level-name">Shattered Prism Vault</h3>
             <p class="level-desc">Stabilize fragile crystals while timing pressurized clepsydra surges.</p>
@@ -126,10 +126,10 @@
           </button>
 
           <!-- Level 4 -->
-          <button type="button" class="level-card" data-level="4" role="listitem">
+          <button type="button" class="level-card is-locked" data-level="4" role="listitem">
             <div class="level-card-top">
               <span class="level-num">CHAMBER 04</span>
-              <span class="level-badge">PREVIEW</span>
+              <span class="level-badge">LOCKED</span>
             </div>
             <h3 class="level-name">Gale of the Sunken Spire</h3>
             <p class="level-desc">Counteract shifting desert winds sweeping across the elevated stone conduits.</p>
@@ -137,10 +137,10 @@
           </button>
 
           <!-- Level 5 -->
-          <button type="button" class="level-card" data-level="5" role="listitem">
+          <button type="button" class="level-card is-locked" data-level="5" role="listitem">
             <div class="level-card-top">
               <span class="level-num">CHAMBER 05</span>
-              <span class="level-badge">PREVIEW</span>
+              <span class="level-badge">LOCKED</span>
             </div>
             <h3 class="level-name">Heart of the Clepsydra</h3>
             <p class="level-desc">Master every ancient mechanism in harmony before the final sand-clock empties.</p>
@@ -409,7 +409,7 @@
                 <h2 class="game-title">GLYPH CLEPSYDRA</h2>
                 <span class="edition-badge">G1685</span>
               </div>
-              <p id="hud-chamber-name" class="game-subtitle">Chamber 01: Hall of First Flow</p>
+              <p id="hud-chamber-name" class="game-subtitle">Chamber 01: Awakening</p>
             </div>
           </div>
 
@@ -418,6 +418,9 @@
               <span class="pulse-dot" aria-hidden="true"></span>
               Drip: Stopped
             </span>
+            <button type="button" id="btn-guide-toggle" class="nav-chip-btn" data-action="toggle-guide" aria-expanded="false" aria-label="Show or Hide Level Objective and Guide">
+              📖 Guide
+            </button>
             <button type="button" id="btn-drip-toggle" class="nav-chip-btn" data-action="toggle-drip" aria-pressed="false" aria-label="Start or Stop Water Dripping">
               💧 Start Drip
             </button>
@@ -449,7 +452,7 @@
             <div class="hud-value-row">
               <span class="hud-icon" aria-hidden="true">◈</span>
               <span id="hud-level" class="hud-value">01 / 05</span>
-              <span id="hud-level-name" class="hud-level-name">Hall of First Flow</span>
+              <span id="hud-level-name" class="hud-level-name">Awakening</span>
             </div>
             <span id="hud-objective-text" class="hud-objective">Match A 50% &amp; B 50% • Balance Crystal</span>
             <div id="hud-progress-track" class="water-track level-progress-track" role="progressbar" aria-label="Chamber completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -551,11 +554,37 @@
               <span id="event-toast-icon" class="wind-warn-icon" aria-hidden="true">◈</span>
               <span id="event-toast-text">Chamber ready</span>
             </div>
+            <div id="live-hint-pill" class="live-hint-pill" role="status" aria-live="polite" hidden>
+              <span class="wind-warn-icon" aria-hidden="true">✦</span>
+              <span id="live-hint-text">Hint: Click Start Drip (F) to fill Vessel A.</span>
+            </div>
             <div id="wind-warning-toast" class="wind-warning-toast" role="status" aria-live="polite" hidden>
               <span class="wind-warn-icon" aria-hidden="true">⚠</span>
               <span id="wind-warning-text">Strong Desert Gust Approaching!</span>
             </div>
           </div>
+
+          <!-- Compact Objective & Guidance Drawer (toggled by 📖 Guide button or Level 1 intro) -->
+          <aside id="objective-panel" class="objective-panel" role="region" aria-label="Level Objective and Guidance" hidden>
+            <div class="objective-panel-head">
+              <div>
+                <span id="guide-kicker" class="subscreen-kicker">LEVEL 01 • DIFFICULTY: EASY</span>
+                <h3 id="guide-title" class="objective-panel-title">Awakening</h3>
+              </div>
+              <button type="button" id="btn-guide-dismiss" class="nav-chip-btn nav-chip-gold" data-action="dismiss-guide">
+                Begin Trial ✕
+              </button>
+            </div>
+            <p id="guide-intro" class="objective-intro">
+              Welcome to Awakening. Activate the ancient gate by correctly managing the two-node clepsydra water network.
+            </p>
+            <ul class="objective-steps">
+              <li id="guide-step-drip"><strong>Drip &amp; Siphon:</strong> Press <kbd>F</kbd> (or click Drip Spout) to fill Vessel A; keep Siphon (<kbd>G</kbd>) open to feed Vessel B.</li>
+              <li id="guide-step-match"><strong>Match Targets:</strong> Bring Vessel A and Vessel B to <strong>50% (±3%)</strong> to unlock the Ancient Gate.</li>
+              <li id="guide-step-crystal"><strong>Balance Crystal:</strong> Keep the crystal steady with <kbd>Q</kbd> / <kbd>E</kbd>. Desert wind is calm in Level 1.</li>
+            </ul>
+            <p id="guide-live-hint" class="objective-hint-note">Tip: Click any chamber object or press Space / F to begin.</p>
+          </aside>
           <span class="corner-accent corner-tl" aria-hidden="true"></span>
           <span class="corner-accent corner-tr" aria-hidden="true"></span>
           <span class="corner-accent corner-bl" aria-hidden="true"></span>
@@ -601,6 +630,9 @@
               <p id="complete-summary" class="pause-subtitle">
                 Levels matched! Both clepsydra vessels reached harmonic equilibrium.
               </p>
+              <p id="complete-time-info" class="complete-time-info">
+                Time Elapsed: 00:00 • Time Remaining: 02:30
+              </p>
 
               <div id="complete-score-panel" class="complete-score-panel" aria-label="Final Level Score Breakdown">
                 <div class="score-line">
@@ -624,11 +656,11 @@
               <div class="pause-actions">
                 <button type="button" id="btn-next-chamber" class="temple-btn temple-btn-primary" data-action="next-chamber">
                   <span class="btn-icon" aria-hidden="true">▶</span>
-                  <span class="btn-text">NEXT CHAMBER</span>
+                  <span class="btn-text">NEXT LEVEL</span>
                 </button>
                 <button type="button" id="btn-complete-restart" class="temple-btn" data-action="restart-chamber">
                   <span class="btn-icon" aria-hidden="true">↺</span>
-                  <span class="btn-text">REPLAY CHAMBER</span>
+                  <span class="btn-text">REPLAY LEVEL</span>
                 </button>
                 <button type="button" class="temple-btn temple-btn-subtle" data-action="back-menu">
                   <span class="btn-icon" aria-hidden="true">←</span>
@@ -705,6 +737,7 @@
   <script src="js/balance.js" defer></script>
   <script src="js/wind.js" defer></script>
   <script src="js/scoreManager.js" defer></script>
+  <script src="js/levels/level1.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>
