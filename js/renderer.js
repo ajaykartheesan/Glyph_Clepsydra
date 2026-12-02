@@ -735,14 +735,95 @@
   }
 
   /**
+   * Renders the atmospheric sandstone temple sanctuary behind menu screens,
+   * featuring rotating antique-gold glyph rings, columns, and ambient motes.
+   */
+  function renderMenuBackdrop(ctx, options) {
+    const { width, height, elapsedTime, dustMotes, particlesEnabled } = options;
+
+    // 1. Reuse the sandstone chamber backdrop
+    drawTempleBackdrop(ctx, width, height, elapsedTime);
+
+    // 2. Draw distant temple arch silhouettes on left and right
+    const pillarW = Math.max(36, Math.min(72, width * 0.06));
+    const marginX = Math.max(16, width * 0.06);
+    const pillars = [marginX, width - marginX - pillarW];
+
+    ctx.save();
+    for (let i = 0; i < pillars.length; i++) {
+      const px = pillars[i];
+      const pGrad = ctx.createLinearGradient(px, 0, px + pillarW, 0);
+      pGrad.addColorStop(0, 'rgba(32, 22, 15, 0.85)');
+      pGrad.addColorStop(0.5, 'rgba(72, 50, 32, 0.72)');
+      pGrad.addColorStop(1, 'rgba(24, 16, 11, 0.88)');
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(px, 0, pillarW, height);
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px, 0, pillarW, height);
+
+      // Glowing blue brazier light on each background pillar
+      const sconceY = height * 0.34;
+      const glow = ctx.createRadialGradient(px + pillarW / 2, sconceY, 2, px + pillarW / 2, sconceY, 64);
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.3)');
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(px + pillarW / 2, sconceY, 64, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Draw rotating concentric clepsydra rune rings in the center background
+    const cx = width / 2;
+    const cy = height / 2;
+    const baseRadius = Math.min(width, height) * 0.36;
+
+    ctx.translate(cx, cy);
+    ctx.rotate(elapsedTime * 0.06);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.16)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting carved glyph ticks around outer ring
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI * 2) / 12;
+      const gx = Math.cos(angle) * baseRadius;
+      const gy = Math.sin(angle) * baseRadius;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(56, 189, 248, 0.35)' : 'rgba(212, 166, 74, 0.28)';
+      ctx.beginPath();
+      ctx.arc(gx, gy, i % 3 === 0 ? 3.5 : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Counter-rotating inner arcane blue rune ring
+    ctx.rotate(-elapsedTime * 0.14);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, baseRadius * 0.76, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 4. Floating dust motes and arcane sparks (respects Settings toggle)
+    if (particlesEnabled !== false) {
+      drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
+    }
+  }
+
+  /**
    * Main scene render entry point called every animation frame.
    */
   function renderScene(ctx, state) {
-    const { width, height, elapsedTime, dustMotes, vessels } = state;
+    const { width, height, elapsedTime, dustMotes, vessels, settings } = state;
 
     // 1. Draw full-bleed sandstone backdrop and floating dust motes
     drawTempleBackdrop(ctx, width, height, elapsedTime);
-    drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
+    if (!settings || settings.particlesEnabled !== false) {
+      drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
+    }
 
     // 2. Fit the 1200x640 virtual temple stage cleanly inside the canvas
     const scale = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT);
@@ -770,6 +851,7 @@
   // Expose renderer utilities globally for main.js
   global.TempleRenderer = {
     createDustMotes,
+    renderMenuBackdrop,
     renderScene
   };
 })(window);

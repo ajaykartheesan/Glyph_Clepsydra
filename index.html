@@ -5,128 +5,469 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GLYPH CLEPSYDRA – G1685</title>
 
-  <!-- External Stylesheet: ancient temple UI, HUD, and responsive layout -->
+  <!-- External Stylesheet: ancient temple UI, menus, HUD, and transitions -->
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- Full-screen game interface shell -->
-  <div id="game-container">
+  <!-- Root Full-Viewport Game Shell -->
+  <div id="app-shell">
 
-    <!-- Top Game Header -->
-    <header class="game-header">
-      <div class="brand-group">
-        <!-- Ornamental Clepsydra Emblem -->
-        <div class="emblem-crest" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
-            <rect x="10" y="5" width="28" height="4" rx="1.5" fill="#d4a64a" />
-            <rect x="10" y="39" width="28" height="4" rx="1.5" fill="#d4a64a" />
-            <path d="M14 9 L34 9 L26.5 23 L34 39 L14 39 L21.5 23 Z" stroke="#e5c16c" stroke-width="2" fill="rgba(56, 189, 248, 0.14)" />
-            <path d="M18 36 L30 36 L26 28 L22 28 Z" fill="#38bdf8" opacity="0.9" />
-            <circle cx="24" cy="24" r="2.2" fill="#7dd3fc" />
-            <line x1="24" y1="14" x2="24" y2="21" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+    <!-- Shared Animated Sandstone Temple Background for Menu Screens -->
+    <canvas id="menuBgCanvas" aria-hidden="true"></canvas>
+
+    <!-- ================================================================
+         SCREEN 1: MAIN MENU
+         ================================================================ -->
+    <section id="screen-menu" class="screen screen-active" aria-label="Main Menu">
+      <div class="menu-panel">
+        <!-- Prominent Title Crest -->
+        <div class="menu-crest" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
+            <circle cx="32" cy="32" r="28" stroke="#d4a64a" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.7" />
+            <rect x="16" y="10" width="32" height="5" rx="2" fill="#d4a64a" />
+            <rect x="16" y="49" width="32" height="5" rx="2" fill="#d4a64a" />
+            <path d="M20 15 L44 15 L35 31.5 L44 49 L20 49 L29 31.5 Z" stroke="#f2cf78" stroke-width="2" fill="rgba(56, 189, 248, 0.16)" />
+            <path d="M25 45 L39 45 L34.5 36 L29.5 36 Z" fill="#38bdf8" />
+            <circle cx="32" cy="32" r="2.6" fill="#9be7ff" />
+            <line x1="32" y1="20" x2="32" y2="28" stroke="#7dd3fc" stroke-width="1.8" stroke-linecap="round" />
           </svg>
         </div>
 
-        <div class="title-block">
-          <div class="title-row">
-            <h1 class="game-title">GLYPH CLEPSYDRA</h1>
-            <span class="edition-badge">G1685</span>
-          </div>
-          <p class="game-subtitle">Sanctuary of the Sunken Hours</p>
+        <span class="menu-edition-pill">EDITION G1685 • PUZZLE ADVENTURE</span>
+        <h1 class="menu-title">GLYPH CLEPSYDRA</h1>
+        <p class="menu-tagline">Balance the Sacred Waters. Unlock the Ancient Gate.</p>
+
+        <div class="glyph-divider" aria-hidden="true">
+          <span></span><i>◈</i><span></span>
         </div>
-      </div>
 
-      <div class="header-meta">
-        <span class="chamber-pill">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          Temple Chamber Preview
-        </span>
-      </div>
-    </header>
+        <!-- Primary Navigation Buttons -->
+        <nav class="menu-nav" aria-label="Primary Navigation">
+          <button type="button" id="btn-play" class="temple-btn temple-btn-primary" data-action="play">
+            <span class="btn-icon" aria-hidden="true">▶</span>
+            <span class="btn-text">PLAY</span>
+          </button>
 
-    <!-- Heads-Up Display (HUD) -->
-    <section class="hud-bar" aria-label="Game Status Heads-Up Display">
-      <!-- Current Level -->
-      <div class="hud-card">
-        <span class="hud-label">Current Level</span>
-        <div class="hud-value-row">
-          <span class="hud-icon" aria-hidden="true">◈</span>
-          <span id="hud-level" class="hud-value">01 / 05</span>
-        </div>
-      </div>
+          <button type="button" id="btn-level-select" class="temple-btn" data-action="level-select">
+            <span class="btn-icon" aria-hidden="true">❖</span>
+            <span class="btn-text">LEVEL SELECT</span>
+          </button>
 
-      <!-- Score -->
-      <div class="hud-card">
-        <span class="hud-label">Score</span>
-        <div class="hud-value-row">
-          <span class="hud-icon" aria-hidden="true">✦</span>
-          <span id="hud-score" class="hud-value">0000</span>
-        </div>
-      </div>
+          <button type="button" id="btn-how-to-play" class="temple-btn" data-action="how-to-play">
+            <span class="btn-icon" aria-hidden="true">✦</span>
+            <span class="btn-text">HOW TO PLAY</span>
+          </button>
 
-      <!-- Timer -->
-      <div class="hud-card">
-        <span class="hud-label">Timer</span>
-        <div class="hud-value-row">
-          <span class="hud-icon hud-icon-blue" aria-hidden="true">⏳</span>
-          <span id="hud-timer" class="hud-value">02:30</span>
-        </div>
-      </div>
+          <button type="button" id="btn-settings" class="temple-btn" data-action="settings">
+            <span class="btn-icon" aria-hidden="true">⚙</span>
+            <span class="btn-text">SETTINGS</span>
+          </button>
 
-      <!-- Water Level Indicators -->
-      <div class="hud-card hud-card-water">
-        <span class="hud-label">Water Level Indicators</span>
-        <div class="water-gauges">
-          <div class="water-gauge">
-            <div class="water-gauge-meta">
-              <span>Vessel I</span>
-              <span id="hud-water-left-value">65%</span>
-            </div>
-            <div class="water-track" role="progressbar" aria-label="Vessel I water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
-              <div id="hud-water-left-fill" class="water-fill" style="width: 65%;"></div>
-            </div>
-          </div>
+          <button type="button" id="btn-exit" class="temple-btn temple-btn-subtle" data-action="exit">
+            <span class="btn-icon" aria-hidden="true">✕</span>
+            <span class="btn-text">EXIT</span>
+          </button>
+        </nav>
 
-          <div class="water-gauge">
-            <div class="water-gauge-meta">
-              <span>Vessel II</span>
-              <span id="hud-water-right-value">35%</span>
-            </div>
-            <div class="water-track" role="progressbar" aria-label="Vessel II water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
-              <div id="hud-water-right-fill" class="water-fill" style="width: 35%;"></div>
-            </div>
-          </div>
-        </div>
+        <p class="menu-status-line">
+          Selected Chamber: <strong id="menu-selected-chamber">01 — Hall of First Flow</strong>
+        </p>
       </div>
     </section>
 
-    <!-- Central Gameplay Canvas Area -->
-    <main id="canvas-stage" class="canvas-stage">
-      <canvas id="gameCanvas" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
-        Your browser does not support the HTML5 Canvas element.
-      </canvas>
-      <!-- Subtle Carved Stone Corner Flourishes -->
-      <span class="corner-accent corner-tl" aria-hidden="true"></span>
-      <span class="corner-accent corner-tr" aria-hidden="true"></span>
-      <span class="corner-accent corner-bl" aria-hidden="true"></span>
-      <span class="corner-accent corner-br" aria-hidden="true"></span>
-    </main>
+    <!-- ================================================================
+         SCREEN 2: LEVEL SELECT
+         ================================================================ -->
+    <section id="screen-levels" class="screen" aria-label="Level Select" aria-hidden="true">
+      <div class="subscreen-panel subscreen-wide">
+        <header class="subscreen-header">
+          <div>
+            <span class="subscreen-kicker">FIVE SANCTUARY CHAMBERS</span>
+            <h2 class="subscreen-title">LEVEL SELECT</h2>
+          </div>
+          <button type="button" class="temple-btn temple-btn-compact" data-action="back-menu">
+            <span class="btn-icon" aria-hidden="true">←</span>
+            <span class="btn-text">BACK</span>
+          </button>
+        </header>
 
-    <!-- Bottom Temple Plinth Bar -->
-    <footer class="game-footer">
-      <div class="artifact-legend" aria-label="Chamber Elements">
-        <span class="legend-item"><i class="dot-blue"></i> Water Vessels</span>
-        <span class="legend-item"><i class="dot-gold"></i> Tilting Beam</span>
-        <span class="legend-item"><i class="dot-gold"></i> Obelisk</span>
-        <span class="legend-item"><i class="dot-blue"></i> Fragile Crystal</span>
-        <span class="legend-item"><i class="dot-gold"></i> Ancient Gate</span>
+        <div id="level-grid" class="level-grid" role="list">
+          <!-- Level 1 -->
+          <button type="button" class="level-card is-selected" data-level="1" role="listitem">
+            <div class="level-card-top">
+              <span class="level-num">CHAMBER 01</span>
+              <span class="level-badge">READY</span>
+            </div>
+            <h3 class="level-name">Hall of First Flow</h3>
+            <p class="level-desc">Learn the dual water-clock vessels and open the outer sanctuary gate.</p>
+            <span class="level-meta">Difficulty: Apprentice</span>
+          </button>
+
+          <!-- Level 2 -->
+          <button type="button" class="level-card" data-level="2" role="listitem">
+            <div class="level-card-top">
+              <span class="level-num">CHAMBER 02</span>
+              <span class="level-badge">PREVIEW</span>
+            </div>
+            <h3 class="level-name">Bridge of Equilibrium</h3>
+            <p class="level-desc">Coordinate water weight across the bronze tilting beam and glyph obelisk.</p>
+            <span class="level-meta">Difficulty: Adept</span>
+          </button>
+
+          <!-- Level 3 -->
+          <button type="button" class="level-card" data-level="3" role="listitem">
+            <div class="level-card-top">
+              <span class="level-num">CHAMBER 03</span>
+              <span class="level-badge">PREVIEW</span>
+            </div>
+            <h3 class="level-name">Shattered Prism Vault</h3>
+            <p class="level-desc">Stabilize fragile crystals while timing pressurized clepsydra surges.</p>
+            <span class="level-meta">Difficulty: Scholar</span>
+          </button>
+
+          <!-- Level 4 -->
+          <button type="button" class="level-card" data-level="4" role="listitem">
+            <div class="level-card-top">
+              <span class="level-num">CHAMBER 04</span>
+              <span class="level-badge">PREVIEW</span>
+            </div>
+            <h3 class="level-name">Gale of the Sunken Spire</h3>
+            <p class="level-desc">Counteract shifting desert winds sweeping across the elevated stone conduits.</p>
+            <span class="level-meta">Difficulty: Master</span>
+          </button>
+
+          <!-- Level 5 -->
+          <button type="button" class="level-card" data-level="5" role="listitem">
+            <div class="level-card-top">
+              <span class="level-num">CHAMBER 05</span>
+              <span class="level-badge">PREVIEW</span>
+            </div>
+            <h3 class="level-name">Heart of the Clepsydra</h3>
+            <p class="level-desc">Master every ancient mechanism in harmony before the final sand-clock empties.</p>
+            <span class="level-meta">Difficulty: Grandmaster</span>
+          </button>
+        </div>
+
+        <footer class="subscreen-footer">
+          <button type="button" class="temple-btn temple-btn-compact" data-action="back-menu">
+            <span class="btn-icon" aria-hidden="true">←</span>
+            <span class="btn-text">BACK TO MENU</span>
+          </button>
+          <button type="button" id="btn-enter-level" class="temple-btn temple-btn-primary temple-btn-compact" data-action="play">
+            <span class="btn-icon" aria-hidden="true">▶</span>
+            <span class="btn-text">ENTER CHAMBER</span>
+          </button>
+        </footer>
       </div>
-      <span class="footer-note">Responsive Canvas Stage</span>
-    </footer>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 3: HOW TO PLAY (INSTRUCTIONS)
+         ================================================================ -->
+    <section id="screen-howto" class="screen" aria-label="How to Play" aria-hidden="true">
+      <div class="subscreen-panel subscreen-wide">
+        <header class="subscreen-header">
+          <div>
+            <span class="subscreen-kicker">SANCTUARY CODEX</span>
+            <h2 class="subscreen-title">HOW TO PLAY</h2>
+          </div>
+          <button type="button" class="temple-btn temple-btn-compact" data-action="back-menu">
+            <span class="btn-icon" aria-hidden="true">←</span>
+            <span class="btn-text">BACK</span>
+          </button>
+        </header>
+
+        <div class="codex-grid">
+          <!-- Water-Clock Mechanic -->
+          <article class="codex-card">
+            <div class="codex-icon" aria-hidden="true">⏳</div>
+            <h3>Water-Clock Vessels</h3>
+            <p>
+              Twin clepsydra vessels regulate time and pressure inside each temple chamber.
+              Monitor Vessel I and Vessel II gauges closely to achieve target equilibrium before
+              the chamber timer runs out.
+            </p>
+          </article>
+
+          <!-- Gate Timing Mechanic -->
+          <article class="codex-card">
+            <div class="codex-icon" aria-hidden="true">⛩</div>
+            <h3>Ancient Gate Timing</h3>
+            <p>
+              The sandstone portal seal responds only when the floor conduits glow in sync.
+              Align the water levels and obelisk glyphs during the active harmonic window to
+              unseal the Ancient Gate.
+            </p>
+          </article>
+
+          <!-- Crystal Balancing Mechanic -->
+          <article class="codex-card">
+            <div class="codex-icon" aria-hidden="true">❖</div>
+            <h3>Crystal Balancing</h3>
+            <p>
+              Fragile arcane crystals hover above stone altars and amplify glyph energy.
+              Avoid abrupt tilting beam swings or water surges that can fracture the crystal
+              and reset your chamber attempt.
+            </p>
+          </article>
+
+          <!-- Desert Wind Mechanic -->
+          <article class="codex-card">
+            <div class="codex-icon" aria-hidden="true">༄</div>
+            <h3>Desert Wind Gusts</h3>
+            <p>
+              Periodic gusts sweep through open temple arches, pushing against the tilting
+              beam and rippling vessel flow. Anticipate wind shifts and counter-balance early
+              to keep the sanctuary steady.
+            </p>
+          </article>
+        </div>
+
+        <footer class="subscreen-footer">
+          <button type="button" class="temple-btn temple-btn-compact" data-action="back-menu">
+            <span class="btn-icon" aria-hidden="true">←</span>
+            <span class="btn-text">BACK TO MENU</span>
+          </button>
+          <button type="button" class="temple-btn temple-btn-primary temple-btn-compact" data-action="play">
+            <span class="btn-icon" aria-hidden="true">▶</span>
+            <span class="btn-text">START PREVIEW</span>
+          </button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 4: SETTINGS
+         ================================================================ -->
+    <section id="screen-settings" class="screen" aria-label="Settings" aria-hidden="true">
+      <div class="subscreen-panel">
+        <header class="subscreen-header">
+          <div>
+            <span class="subscreen-kicker">AUDIO &amp; VISUAL PREFERENCES</span>
+            <h2 class="subscreen-title">SETTINGS</h2>
+          </div>
+          <button type="button" class="temple-btn temple-btn-compact" data-action="back-menu">
+            <span class="btn-icon" aria-hidden="true">←</span>
+            <span class="btn-text">BACK</span>
+          </button>
+        </header>
+
+        <div class="settings-list">
+          <!-- Master Volume -->
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-master-volume" class="setting-label">Master Volume</label>
+              <span class="setting-desc">Controls overall sanctuary sound output.</span>
+            </div>
+            <div class="setting-control">
+              <input id="setting-master-volume" type="range" min="0" max="100" value="80" class="temple-slider" />
+              <span id="value-master-volume" class="slider-readout">80%</span>
+            </div>
+          </div>
+
+          <!-- Music Toggle & Volume -->
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-music-toggle" class="setting-label">Temple Ambience / Music</label>
+              <span class="setting-desc">Subtle harmonic drone placeholder inside the sanctuary.</span>
+            </div>
+            <div class="setting-control setting-control-stack">
+              <button type="button" id="setting-music-toggle" class="toggle-btn" aria-pressed="false">OFF</button>
+              <div class="slider-pair">
+                <input id="setting-music-volume" type="range" min="0" max="100" value="60" class="temple-slider" aria-label="Music Volume" />
+                <span id="value-music-volume" class="slider-readout">60%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SFX Toggle & Volume -->
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-sfx-toggle" class="setting-label">Sound Effects (SFX)</label>
+              <span class="setting-desc">Stone chimes and UI feedback when interacting with buttons.</span>
+            </div>
+            <div class="setting-control setting-control-stack">
+              <button type="button" id="setting-sfx-toggle" class="toggle-btn is-on" aria-pressed="true">ON</button>
+              <div class="slider-pair">
+                <input id="setting-sfx-volume" type="range" min="0" max="100" value="75" class="temple-slider" aria-label="Sound Effects Volume" />
+                <span id="value-sfx-volume" class="slider-readout">75%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ambient Visual Particles Toggle -->
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-particles-toggle" class="setting-label">Ambient Dust &amp; Glyph Glow</label>
+              <span class="setting-desc">Toggle floating temple motes across menu and gameplay stages.</span>
+            </div>
+            <div class="setting-control">
+              <button type="button" id="setting-particles-toggle" class="toggle-btn is-on" aria-pressed="true">ON</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="subscreen-footer">
+          <button type="button" id="btn-test-sfx" class="temple-btn temple-btn-compact">
+            <span class="btn-icon" aria-hidden="true">♪</span>
+            <span class="btn-text">TEST CHIME</span>
+          </button>
+          <button type="button" id="btn-reset-settings" class="temple-btn temple-btn-compact temple-btn-subtle">
+            <span class="btn-text">RESET DEFAULTS</span>
+          </button>
+          <button type="button" class="temple-btn temple-btn-primary temple-btn-compact" data-action="back-menu">
+            <span class="btn-icon" aria-hidden="true">←</span>
+            <span class="btn-text">SAVE &amp; BACK</span>
+          </button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 5: GAMEPLAY INTERFACE (PRESERVED FROM PHASE 2)
+         ================================================================ -->
+    <section id="screen-gameplay" class="screen screen-gameplay" aria-label="Gameplay Stage" aria-hidden="true">
+      <div id="game-container">
+
+        <!-- Top Game Header -->
+        <header class="game-header">
+          <div class="brand-group">
+            <!-- Ornamental Clepsydra Emblem -->
+            <div class="emblem-crest" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
+                <rect x="10" y="5" width="28" height="4" rx="1.5" fill="#d4a64a" />
+                <rect x="10" y="39" width="28" height="4" rx="1.5" fill="#d4a64a" />
+                <path d="M14 9 L34 9 L26.5 23 L34 39 L14 39 L21.5 23 Z" stroke="#e5c16c" stroke-width="2" fill="rgba(56, 189, 248, 0.14)" />
+                <path d="M18 36 L30 36 L26 28 L22 28 Z" fill="#38bdf8" opacity="0.9" />
+                <circle cx="24" cy="24" r="2.2" fill="#7dd3fc" />
+                <line x1="24" y1="14" x2="24" y2="21" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+            </div>
+
+            <div class="title-block">
+              <div class="title-row">
+                <h2 class="game-title">GLYPH CLEPSYDRA</h2>
+                <span class="edition-badge">G1685</span>
+              </div>
+              <p id="hud-chamber-name" class="game-subtitle">Chamber 01: Hall of First Flow</p>
+            </div>
+          </div>
+
+          <div class="header-meta header-actions">
+            <span class="chamber-pill">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              Visual Preview
+            </span>
+            <button type="button" class="nav-chip-btn" data-action="settings" aria-label="Open Settings">
+              ⚙ Settings
+            </button>
+            <button type="button" class="nav-chip-btn nav-chip-gold" data-action="back-menu" aria-label="Return to Main Menu">
+              ← Menu
+            </button>
+          </div>
+        </header>
+
+        <!-- Heads-Up Display (HUD) -->
+        <section class="hud-bar" aria-label="Game Status Heads-Up Display">
+          <div class="hud-card">
+            <span class="hud-label">Current Level</span>
+            <div class="hud-value-row">
+              <span class="hud-icon" aria-hidden="true">◈</span>
+              <span id="hud-level" class="hud-value">01 / 05</span>
+            </div>
+          </div>
+
+          <div class="hud-card">
+            <span class="hud-label">Score</span>
+            <div class="hud-value-row">
+              <span class="hud-icon" aria-hidden="true">✦</span>
+              <span id="hud-score" class="hud-value">0000</span>
+            </div>
+          </div>
+
+          <div class="hud-card">
+            <span class="hud-label">Timer</span>
+            <div class="hud-value-row">
+              <span class="hud-icon hud-icon-blue" aria-hidden="true">⏳</span>
+              <span id="hud-timer" class="hud-value">02:30</span>
+            </div>
+          </div>
+
+          <div class="hud-card hud-card-water">
+            <span class="hud-label">Water Level Indicators</span>
+            <div class="water-gauges">
+              <div class="water-gauge">
+                <div class="water-gauge-meta">
+                  <span>Vessel I</span>
+                  <span id="hud-water-left-value">65%</span>
+                </div>
+                <div class="water-track" role="progressbar" aria-label="Vessel I water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
+                  <div id="hud-water-left-fill" class="water-fill" style="width: 65%;"></div>
+                </div>
+              </div>
+
+              <div class="water-gauge">
+                <div class="water-gauge-meta">
+                  <span>Vessel II</span>
+                  <span id="hud-water-right-value">35%</span>
+                </div>
+                <div class="water-track" role="progressbar" aria-label="Vessel II water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
+                  <div id="hud-water-right-fill" class="water-fill" style="width: 35%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Central Gameplay Canvas Area -->
+        <main id="canvas-stage" class="canvas-stage">
+          <canvas id="gameCanvas" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
+            Your browser does not support the HTML5 Canvas element.
+          </canvas>
+          <span class="corner-accent corner-tl" aria-hidden="true"></span>
+          <span class="corner-accent corner-tr" aria-hidden="true"></span>
+          <span class="corner-accent corner-bl" aria-hidden="true"></span>
+          <span class="corner-accent corner-br" aria-hidden="true"></span>
+        </main>
+
+        <!-- Bottom Temple Plinth Bar -->
+        <footer class="game-footer">
+          <div class="artifact-legend" aria-label="Chamber Elements">
+            <span class="legend-item"><i class="dot-blue"></i> Water Vessels</span>
+            <span class="legend-item"><i class="dot-gold"></i> Tilting Beam</span>
+            <span class="legend-item"><i class="dot-gold"></i> Obelisk</span>
+            <span class="legend-item"><i class="dot-blue"></i> Fragile Crystal</span>
+            <span class="legend-item"><i class="dot-gold"></i> Ancient Gate</span>
+          </div>
+          <span class="footer-note">Press ESC to return to Menu</span>
+        </footer>
+
+      </div>
+    </section>
+
+    <!-- ================================================================
+         EXIT CONFIRMATION OVERLAY (Safe In-Browser Exit Handling)
+         ================================================================ -->
+    <div id="exit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exit-modal-title" hidden>
+      <div class="modal-card">
+        <span class="subscreen-kicker">DEPARTING THE TEMPLE</span>
+        <h2 id="exit-modal-title" class="subscreen-title">LEAVE SANCTUARY?</h2>
+        <p class="modal-body">
+          Thank you for exploring <strong>GLYPH CLEPSYDRA (G1685)</strong>.
+          You can close this browser tab at any time, or return to the Main Menu.
+        </p>
+        <div class="modal-actions">
+          <button type="button" id="btn-exit-stay" class="temple-btn temple-btn-primary temple-btn-compact">
+            <span class="btn-text">RETURN TO MENU</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
   </div>
 
-  <!-- External JavaScript: renderer helpers first, then main game loop -->
+  <!-- External JavaScript modules (classic scripts compatible with file:// and HTTP) -->
+  <script src="js/audio.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>

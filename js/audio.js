@@ -1,0 +1,164 @@
+'use strict';
+
+/* ==========================================================================
+   GLYPH CLEPSYDRA (G1685) - Web Audio Feedback Helper (Phase 3)
+   Provides lightweight synthesized UI chimes and optional ambient temple
+   soundscape so Settings controls work without external audio files.
+   ========================================================================== */
+
+(function (global) {
+  let audioCtx = null;
+  let ambientNodes = null;
+
+  let currentSettings = {
+    masterVolume: 0.8,
+    musicEnabled: false,
+    musicVolume: 0.6,
+    sfxEnabled: true,
+    sfxVolume: 0.75
+  };
+
+  /**
+   * Lazily creates and resumes the Web Audio context after a user gesture.
+   */
+  function ensureContext() {
+    try {
+      const AudioContextClass = global.AudioContext || global.webkitAudioContext;
+      if (!AudioContextClass) {
+        return null;
+      }
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  /**
+   * Computes final ambient music gain based on settings.
+   */
+  function getMusicGainValue() {
+    if (!currentSettings.musicEnabled) {
+      return 0;
+    }
+    return currentSettings.masterVolume * currentSettings.musicVolume * 0.06;
+  }
+
+  /**
+   * Starts or updates the soft temple ambient drone.
+   */
+  function syncAmbientMusic() {
+    const targetGain = getMusicGainValue();
+
+    if (targetGain <= 0.0005) {
+      if (ambientNodes && audioCtx) {
+        ambientNodes.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);
+      }
+      return;
+    }
+
+    const ctx = ensureContext();
+    if (!ctx) {
+      return;
+    }
+
+    if (!ambientNodes) {
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+
+      const oscA = ctx.createOscillator();
+      const oscB = ctx.createOscillator();
+      oscA.type = 'sine';
+      oscB.type = 'triangle';
+      oscA.frequency.value = 110; // A2 warm temple drone
+      oscB.frequency.value = 164.81; // E3 fifth harmony
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+
+      oscA.connect(filter);
+      oscB.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      oscA.start();
+      oscB.start();
+      ambientNodes = { oscA, oscB, gain };
+    }
+
+    ambientNodes.gain.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.25);
+  }
+
+  /**
+   * Updates audio settings and applies volume changes immediately.
+   */
+  function updateSettings(nextSettings, allowStartMusic) {
+    currentSettings = { ...currentSettings, ...nextSettings };
+    if (allowStartMusic || ambientNodes) {
+      syncAmbientMusic();
+    }
+  }
+
+  /**
+   * Plays a subtle sandstone/crystal UI chime when SFX is enabled.
+   *
+   * @param {'click'|'confirm'|'back'|'select'} kind - Chime tone preset.
+   */
+  function playChime(kind) {
+    if (!currentSettings.sfxEnabled) {
+      return;
+    }
+
+    const sfxLevel = currentSettings.masterVolume * currentSettings.sfxVolume;
+    if (sfxLevel <= 0.01) {
+      return;
+    }
+
+    const ctx = ensureContext();
+    if (!ctx) {
+      return;
+    }
+
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      const presets = {
+        click: { startFreq: 520, endFreq: 660, duration: 0.09 },
+        select: { startFreq: 587.33, endFreq: 783.99, duration: 0.12 },
+        confirm: { startFreq: 440, endFreq: 880, duration: 0.18 },
+        back: { startFreq: 480, endFreq: 330, duration: 0.11 }
+      };
+
+      const tone = presets[kind] || presets.click;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(tone.startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(tone.endFreq, now + tone.duration);
+
+      const peak = Math.min(0.14, sfxLevel * 0.14);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + tone.duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + tone.duration + 0.02);
+    } catch (err) {
+      // Ignore audio scheduling errors in restricted environments
+    }
+  }
+
+  global.TempleAudio = {
+    updateSettings,
+    playChime
+  };
+})(window);
