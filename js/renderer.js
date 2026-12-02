@@ -164,6 +164,25 @@
   }
 
   /**
+   * Traces an ellipse path cleanly with a save/scale/arc/restore fallback when ctx.ellipse is unavailable.
+   */
+  function traceEllipse(ctx, cx, cy, rx, ry) {
+    const safeRx = Math.max(0.01, rx);
+    const safeRy = Math.max(0.01, ry);
+    if (typeof ctx.ellipse === 'function') {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, safeRx, safeRy, 0, 0, Math.PI * 2);
+      return;
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, safeRy / safeRx);
+    ctx.beginPath();
+    ctx.arc(0, 0, safeRx, 0, Math.PI * 2);
+    ctx.restore();
+  }
+
+  /**
    * Draws the full-bleed ancient sandstone temple chamber background (Layer 1).
    */
   function drawTempleBackdrop(ctx, width, height, time, theme = 'surface') {
@@ -1413,8 +1432,7 @@
       // Soft glowing reflection pool projected onto beam cradle directly beneath crystal
       const poolColor = isDanger ? 'rgba(248, 113, 113, 0.32)' : isWarning ? 'rgba(252, 211, 77, 0.28)' : 'rgba(56, 189, 248, 0.34)';
       ctx.fillStyle = poolColor;
-      ctx.beginPath();
-      ctx.ellipse(0, -10, 24, 5, 0, 0, Math.PI * 2);
+      traceEllipse(ctx, 0, -10, 24, 5);
       ctx.fill();
 
       // Antique-gold & sandstone contact cradle (firmly touching beam surface)
@@ -2086,14 +2104,12 @@
       // Expanding dual surface ripple ellipses
       ctx.strokeStyle = `rgba(224, 247, 255, ${alpha * 0.9})`;
       ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(s.x, s.y, 6 + progress * 22, 2 + progress * 4, 0, 0, Math.PI * 2);
+      traceEllipse(ctx, s.x, s.y, 6 + progress * 22, 2 + progress * 4);
       ctx.stroke();
 
       ctx.strokeStyle = `rgba(155, 231, 255, ${alpha * 0.55})`;
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(s.x, s.y, 3 + progress * 30, 1.5 + progress * 5.2, 0, 0, Math.PI * 2);
+      traceEllipse(ctx, s.x, s.y, 3 + progress * 30, 1.5 + progress * 5.2);
       ctx.stroke();
 
       // Arcing splash micro-drops
