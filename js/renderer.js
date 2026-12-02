@@ -1791,6 +1791,97 @@
   }
 
   /**
+   * Draws subtle wind-carved erosion streaks and sand drifts on exposed temple masonry.
+   */
+  function drawTempleErosion(ctx, windSnap) {
+    if (!windSnap || !windSnap.enabled || windSnap.erosionLevel <= 0.005) {
+      return;
+    }
+
+    ctx.save();
+    const wear = windSnap.erosionLevel;
+
+    // Subtle horizontal sand-scour marks on upper lintel & flanking columns
+    ctx.strokeStyle = `rgba(232, 200, 151, ${0.06 + wear * 0.14})`;
+    ctx.lineWidth = 1.2;
+    const scourPoints = [
+      { x: 34, y: 88, len: 24 },
+      { x: 38, y: 245, len: 20 },
+      { x: 1134, y: 110, len: 24 },
+      { x: 1136, y: 270, len: 22 },
+      { x: 190, y: 54, len: 46 },
+      { x: 760, y: 50, len: 52 }
+    ];
+    for (let i = 0; i < scourPoints.length; i++) {
+      const sp = scourPoints[i];
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(sp.x + sp.len * (0.4 + wear * 0.6), sp.y);
+      ctx.stroke();
+    }
+
+    // Gentle wind-blown sand drifts at the inner bases of flanking pillars (non-interactive corners)
+    const driftH = 4 + wear * 10;
+    const driftW = 24 + wear * 28;
+    ctx.fillStyle = `rgba(201, 158, 103, ${0.18 + wear * 0.24})`;
+
+    // Left pillar base drift
+    ctx.beginPath();
+    ctx.moveTo(70, FLOOR_Y);
+    ctx.quadraticCurveTo(70 + driftW * 0.45, FLOOR_Y - driftH, 70 + driftW, FLOOR_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right pillar base drift
+    ctx.beginPath();
+    ctx.moveTo(STAGE_WIDTH - 70, FLOOR_Y);
+    ctx.quadraticCurveTo(STAGE_WIDTH - 70 - driftW * 0.45, FLOOR_Y - driftH, STAGE_WIDTH - 70 - driftW, FLOOR_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws animated desert sand particles and gust bursts moving across the chamber.
+   */
+  function drawSandParticles(ctx, windSnap) {
+    if (!windSnap || !windSnap.enabled || !windSnap.particles) {
+      return;
+    }
+
+    ctx.save();
+    const { particles, strength, direction, phase } = windSnap;
+    const isGust = phase === 'gust';
+
+    // Subtle warm desert haze sweep during active gusts
+    if (isGust && strength > 0.35) {
+      ctx.fillStyle = `rgba(212, 166, 74, ${(strength - 0.35) * 0.08})`;
+      ctx.fillRect(20, 62, STAGE_WIDTH - 40, FLOOR_Y - 62);
+    }
+
+    const streakLen = isGust ? 12 + strength * 26 : 3 + strength * 8;
+    const dir = Math.abs(direction) > 0.05 ? Math.sign(direction) : 1;
+
+    ctx.lineCap = 'round';
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const alpha = Math.min(0.85, p.alpha * (0.55 + strength * 0.85));
+      ctx.strokeStyle = isGust
+        ? `rgba(245, 214, 130, ${alpha})`
+        : `rgba(232, 200, 151, ${alpha * 0.8})`;
+      ctx.lineWidth = p.size * (isGust ? 0.95 : 0.75);
+
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - dir * streakLen * p.speedFactor, p.y - strength * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  /**
    * Updates the Fragile Crystal's interactive hitbox to match its rotated world anchor on the beam.
    */
   function syncCrystalHitbox(balanceSnapshot) {
@@ -1819,6 +1910,7 @@
       vessels,
       clepsydra,
       balance,
+      wind,
       settings,
       selectedObjectId,
       hoveredObjectId,
@@ -1827,9 +1919,10 @@
       interactionBanner
     } = state;
 
-    // Resolve Vessel A, Vessel B, Dripper, Siphon, Gate, Droplets, Splashes, and BalanceSystem
+    // Resolve Vessel A, Vessel B, Dripper, Siphon, Gate, Droplets, Splashes, BalanceSystem, and Wind
     const network = clepsydra ? clepsydra.getSnapshot() : null;
     const balanceSnap = balance ? balance.getSnapshot() : null;
+    const windSnap = wind ? wind.getSnapshot() : null;
     if (balanceSnap) {
       syncCrystalHitbox(balanceSnap);
     }
@@ -1863,8 +1956,9 @@
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
-    // 3. Draw temple architecture, stone floor, and siphon connection
+    // 3. Draw temple architecture, stone floor, siphon connection, and wind erosion wear
     drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
+    drawTempleErosion(ctx, windSnap);
 
     // 4. Draw Vessel A, Obelisk, Tilting Beam + Crystal Assembly, Vessel B, and Ancient Gate
     drawWaterVessel(ctx, vesselA, elapsedTime, tolerance);
@@ -1876,6 +1970,9 @@
     drawBalanceAssembly(ctx, balanceSnap, elapsedTime);
     drawWaterVessel(ctx, vesselB, elapsedTime, tolerance);
     drawAncientGate(ctx, 1045, gate, elapsedTime);
+
+    // 5. Draw desert wind sand particles & gust bursts across the chamber
+    drawSandParticles(ctx, windSnap);
 
     // 5. Draw interactive hover/focus brackets, pulses, and interaction prompt
     for (let i = 0; i < INTERACTIVE_OBJECTS.length; i++) {

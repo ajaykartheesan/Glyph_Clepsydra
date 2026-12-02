@@ -144,6 +144,7 @@
       this.floatPhase = 0;
       this.floatAmplitude = options.floatAmplitude ?? 2.8;
       this.stabilityScore = 1.0;
+      this.externalWindIntensity = 0;
 
       // Free-fall failure trajectory state
       this.hasFallen = false;
@@ -171,6 +172,7 @@
       this.fallVy = 0;
       this.fallAngle = 0;
       this.fallSpin = 0;
+      this.externalWindIntensity = 0;
       this.stabilityScore = 1 - this.getStabilityState().risk;
     }
 
@@ -208,7 +210,7 @@
      *
      * @returns {'on_beam'|'just_fell'|'fallen'} Lifecycle status.
      */
-    stepPhysics(dt, floorY = 515) {
+    stepPhysics(dt, floorY = 515, windAccel = 0) {
       if (dt <= 0) return this.hasFallen ? 'fallen' : 'on_beam';
 
       if (this.hasFallen) {
@@ -228,8 +230,10 @@
         return 'fallen';
       }
 
-      const slopeAccel = this.gravitySlideGain * Math.sin(this.beam.angle);
-      const staticThreshold = 0.24 * this.friction; // Holds steady up to ~4.5 degrees
+      const slopeAccel =
+        this.gravitySlideGain * Math.sin(this.beam.angle) +
+        (Number(windAccel) || 0) * Math.cos(this.beam.angle);
+      const staticThreshold = 0.24 * this.friction; // Holds steady up to ~4.5 degrees or gentle breeze
 
       if (Math.abs(this.velocity) < 0.015 && Math.abs(slopeAccel) <= staticThreshold) {
         this.velocity = 0;
@@ -287,7 +291,8 @@
       const edgeRisk = clamp(Math.abs(this.normalizedPos) / this.edgeLimit, 0, 1);
       const tiltRisk = clamp(this.beam.getTiltRatio(), 0, 1);
       const speedRisk = clamp(Math.abs(this.velocity) / 0.85, 0, 1);
-      const risk = clamp(edgeRisk * 0.55 + tiltRisk * 0.35 + speedRisk * 0.25, 0, 1);
+      const windRisk = clamp(this.externalWindIntensity, 0, 1) * 0.18;
+      const risk = clamp(edgeRisk * 0.55 + tiltRisk * 0.35 + speedRisk * 0.25 + windRisk, 0, 1);
       const stabilityPercent = Math.round((1 - risk) * 100);
 
       if (risk > this.criticalRisk) {
@@ -390,7 +395,7 @@
      * Steps beam & crystal physics using elapsed delta time.
      * Freezes completely when paused; holds crystal safe once chamber gate is unlocked.
      */
-    update(dt, isPaused, activeTiltInput = 0, isChamberLocked = false) {
+    update(dt, isPaused, activeTiltInput = 0, isChamberLocked = false, windForces = null) {
       if (isPaused || dt <= 0) {
         return {
           justFell: false,
@@ -400,6 +405,7 @@
       }
 
       if (isChamberLocked) {
+        this.crystal.externalWindIntensity = 0;
         this.crystal.update(dt);
         return {
           justFell: false,
@@ -408,7 +414,11 @@
         };
       }
 
-      // Compute torques: crystal weight + player control + gentle stone restoring spring
+      const windBeamTorque = windForces ? Number(windForces.beamTorque) || 0 : 0;
+      const windCrystalAccel = windForces ? Number(windForces.crystalAccel) || 0 : 0;
+      this.crystal.externalWindIntensity = windForces ? clamp(Number(windForces.windIntensity) || 0, 0, 1) : 0;
+
+      // Compute torques: crystal weight + player control + stone restoring spring + desert wind
       const crystalTorque = this.crystal.hasFallen
         ? 0
         : this.crystal.mass *
@@ -418,8 +428,8 @@
       const controlTorque = (Number(activeTiltInput) || 0) * this.beam.controlTorqueGain;
       const restoringTorque = -this.beam.angle * this.beam.restoringStiffness;
 
-      this.beam.stepPhysics(dt, crystalTorque + controlTorque + restoringTorque);
-      const fallStatus = this.crystal.stepPhysics(dt, this.floorY);
+      this.beam.stepPhysics(dt, crystalTorque + controlTorque + restoringTorque + windBeamTorque);
+      const fallStatus = this.crystal.stepPhysics(dt, this.floorY, windCrystalAccel);
       this.crystal.update(dt);
 
       return {

@@ -511,6 +511,23 @@
               </div>
             </div>
           </div>
+
+          <!-- Desert Wind Indicator -->
+          <div id="hud-card-wind" class="hud-card hud-card-wind">
+            <div class="hud-water-header">
+              <span class="hud-label">Desert Wind</span>
+              <span id="hud-wind-badge" class="hud-match-pill">CALM</span>
+            </div>
+            <div class="water-gauge">
+              <div class="water-gauge-meta">
+                <span id="hud-wind-direction">• Calm</span>
+                <span id="hud-wind-strength">0%</span>
+              </div>
+              <div id="hud-wind-track" class="water-track" role="progressbar" aria-label="Desert wind strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="hud-wind-fill" class="wind-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- Central Gameplay Canvas Area -->
@@ -518,6 +535,10 @@
           <canvas id="gameCanvas" tabindex="0" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
             Your browser does not support the HTML5 Canvas element.
           </canvas>
+          <div id="wind-warning-toast" class="wind-warning-toast" role="status" aria-live="polite" hidden>
+            <span class="wind-warn-icon" aria-hidden="true">⚠</span>
+            <span id="wind-warning-text">Strong Desert Gust Approaching!</span>
+          </div>
           <span class="corner-accent corner-tl" aria-hidden="true"></span>
           <span class="corner-accent corner-tr" aria-hidden="true"></span>
           <span class="corner-accent corner-bl" aria-hidden="true"></span>
@@ -644,6 +665,7 @@
   <script src="js/audio.js" defer></script>
   <script src="js/clepsydra.js" defer></script>
   <script src="js/balance.js" defer></script>
+  <script src="js/wind.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>

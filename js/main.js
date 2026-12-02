@@ -8,13 +8,13 @@
 
 const SETTINGS_STORAGE_KEY = 'glyph_clepsydra_settings_v1';
 
-// Chamber catalog for Level Select, Clepsydra targets, and Beam/Crystal configuration
+// Chamber catalog for Level Select, Clepsydra targets, Wind, and Beam/Crystal configuration
 const CHAMBERS = [
-  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.25, rightWater: 0.25, targetLeft: 0.50, targetRight: 0.50, tolerance: 0.03, siphonOpen: true, dripRate: 4.5, dropInterval: 0.42, siphonSpeed: 8.5, crystalPos: 0, beamMaxDeg: 15 },
-  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.30, rightWater: 0.30, targetLeft: 0.65, targetRight: 0.45, tolerance: 0.03, siphonOpen: true, dripRate: 5.0, dropInterval: 0.38, siphonSpeed: 9.0, crystalPos: -0.18, beamMaxDeg: 15 },
-  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.15, rightWater: 0.55, targetLeft: 0.55, targetRight: 0.55, tolerance: 0.03, siphonOpen: false, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0, crystalPos: 0.22, beamMaxDeg: 15 },
-  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5, crystalPos: -0.25, beamMaxDeg: 15 },
-  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0, crystalPos: 0.30, beamMaxDeg: 15 }
+  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.25, rightWater: 0.25, targetLeft: 0.50, targetRight: 0.50, tolerance: 0.03, siphonOpen: true, dripRate: 4.5, dropInterval: 0.42, siphonSpeed: 8.5, crystalPos: 0, beamMaxDeg: 15, wind: { enabled: false } },
+  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.30, rightWater: 0.30, targetLeft: 0.65, targetRight: 0.45, tolerance: 0.03, siphonOpen: true, dripRate: 5.0, dropInterval: 0.38, siphonSpeed: 9.0, crystalPos: -0.18, beamMaxDeg: 15, wind: { enabled: true, baseStrength: 0.28, gustStrength: 0.85, gustPeriod: 11.0, warningLeadTime: 2.4, gustDuration: 3.2, directionPeriod: 16.0, crystalPushGain: 0.42, beamTorqueGain: 0.22 } },
+  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.15, rightWater: 0.55, targetLeft: 0.55, targetRight: 0.55, tolerance: 0.03, siphonOpen: false, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0, crystalPos: 0.22, beamMaxDeg: 15, wind: { enabled: true, baseStrength: 0.32, gustStrength: 0.88, gustPeriod: 10.5, warningLeadTime: 2.2, gustDuration: 3.4, directionPeriod: 14.0, crystalPushGain: 0.45, beamTorqueGain: 0.24 } },
+  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5, crystalPos: -0.25, beamMaxDeg: 15, wind: { enabled: true, baseStrength: 0.38, gustStrength: 0.94, gustPeriod: 9.5, warningLeadTime: 2.0, gustDuration: 3.6, directionPeriod: 12.0, crystalPushGain: 0.48, beamTorqueGain: 0.26 } },
+  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0, crystalPos: 0.30, beamMaxDeg: 15, wind: { enabled: true, baseStrength: 0.42, gustStrength: 0.96, gustPeriod: 9.0, warningLeadTime: 2.0, gustDuration: 3.8, directionPeriod: 11.0, crystalPushGain: 0.50, beamTorqueGain: 0.28 } }
 ];
 
 const DEFAULT_SETTINGS = {
@@ -64,7 +64,13 @@ const hudElements = {
   stabilityFill: document.getElementById('hud-stability-fill'),
   stabilityValue: document.getElementById('hud-stability-value'),
   stabilityTrack: document.getElementById('hud-stability-track'),
-  beamAngle: document.getElementById('hud-beam-angle')
+  beamAngle: document.getElementById('hud-beam-angle'),
+  windCard: document.getElementById('hud-card-wind'),
+  windBadge: document.getElementById('hud-wind-badge'),
+  windDirection: document.getElementById('hud-wind-direction'),
+  windStrength: document.getElementById('hud-wind-strength'),
+  windTrack: document.getElementById('hud-wind-track'),
+  windFill: document.getElementById('hud-wind-fill')
 };
 
 // Settings DOM controls
@@ -95,6 +101,8 @@ const completeSummary = document.getElementById('complete-summary');
 const nextChamberBtn = document.getElementById('btn-next-chamber');
 const crystalFailOverlay = document.getElementById('crystal-fail-overlay');
 const failRestartBtn = document.getElementById('btn-fail-restart');
+const windWarningToast = document.getElementById('wind-warning-toast');
+const windWarningText = document.getElementById('wind-warning-text');
 
 let gameController = null;
 
@@ -120,8 +128,10 @@ const gameState = {
   },
   clepsydra: null,
   balance: null,
+  wind: null,
   isFailed: false,
   lastStabilityLevel: 'stable',
+  lastWindPhase: 'calm',
   completionRevealTimer: -1,
   failRevealTimer: -1,
   pointerTilt: 0,
@@ -253,6 +263,10 @@ function selectChamber(levelNumber) {
     gameState.balance.configureForChamber(chamber);
   }
 
+  if (gameState.wind) {
+    gameState.wind.configure(chamber.wind || { enabled: false });
+  }
+
   // Update Level Select cards visual selection
   const cards = document.querySelectorAll('.level-card');
   cards.forEach((card) => {
@@ -272,6 +286,7 @@ function selectChamber(levelNumber) {
 
   gameState.isFailed = false;
   gameState.lastStabilityLevel = 'stable';
+  gameState.lastWindPhase = gameState.wind ? gameState.wind.phase : 'calm';
   gameState.completionRevealTimer = -1;
   gameState.failRevealTimer = -1;
   gameState.pointerTilt = 0;
@@ -282,6 +297,7 @@ function selectChamber(levelNumber) {
   syncDripUI();
   syncSiphonUI();
   syncStabilityUI();
+  syncWindUI();
 }
 
 /**
@@ -426,6 +442,81 @@ function syncStabilityUI() {
 }
 
 /**
+ * Updates HUD Desert Wind indicator, gust status badge, and warning toast.
+ */
+function syncWindUI() {
+  const snap = gameState.wind
+    ? gameState.wind.getSnapshot()
+    : {
+        enabled: false,
+        phase: 'calm',
+        directionLabel: 'Calm Air',
+        strengthPercent: 0,
+        warningMessage: ''
+      };
+
+  const pct = snap.strengthPercent || 0;
+
+  if (hudElements.windDirection) {
+    hudElements.windDirection.textContent = snap.directionLabel;
+  }
+
+  if (hudElements.windStrength) {
+    hudElements.windStrength.textContent = `${pct}%`;
+  }
+
+  if (hudElements.windTrack) {
+    hudElements.windTrack.setAttribute('aria-valuenow', String(pct));
+  }
+
+  if (hudElements.windFill) {
+    hudElements.windFill.style.width = `${pct}%`;
+    hudElements.windFill.classList.toggle('is-warning', snap.phase === 'warning');
+    hudElements.windFill.classList.toggle('is-gust', snap.phase === 'gust');
+  }
+
+  if (hudElements.windCard) {
+    hudElements.windCard.classList.toggle('is-warning', snap.phase === 'warning');
+    hudElements.windCard.classList.toggle('is-gust', snap.phase === 'gust');
+  }
+
+  if (hudElements.windBadge) {
+    hudElements.windBadge.classList.remove('is-matched', 'is-low', 'is-high');
+    if (!snap.enabled || snap.phase === 'calm') {
+      hudElements.windBadge.textContent = 'CALM';
+      hudElements.windBadge.classList.add('is-matched');
+    } else if (snap.phase === 'breeze') {
+      hudElements.windBadge.textContent = 'BREEZE';
+      hudElements.windBadge.classList.add('is-matched');
+    } else if (snap.phase === 'warning') {
+      hudElements.windBadge.textContent = 'GUST SOON';
+      hudElements.windBadge.classList.add('is-low');
+    } else {
+      hudElements.windBadge.textContent = 'STRONG GUST';
+      hudElements.windBadge.classList.add('is-high');
+    }
+  }
+
+  if (windWarningToast && windWarningText) {
+    const isLocked = Boolean(gameState.clepsydra && gameState.clepsydra.gate.isUnlocked);
+    const shouldWarn =
+      gameState.activeScreen === 'gameplay' &&
+      snap.enabled &&
+      !gameState.isPaused &&
+      !gameState.isFailed &&
+      !isLocked &&
+      (snap.phase === 'warning' || snap.phase === 'gust') &&
+      Boolean(snap.warningMessage);
+
+    windWarningToast.hidden = !shouldWarn;
+    windWarningToast.classList.toggle('is-gust', snap.phase === 'gust');
+    if (shouldWarn) {
+      windWarningText.textContent = snap.warningMessage;
+    }
+  }
+}
+
+/**
  * Shows or hides the Crystal Shattered failure overlay.
  */
 function showCrystalFailModal(visible) {
@@ -532,9 +623,14 @@ function restartChamber() {
     gameState.balance.reset();
   }
 
+  if (gameState.wind) {
+    gameState.wind.reset();
+  }
+
   gameState.pulses = [];
   gameState.isFailed = false;
   gameState.lastStabilityLevel = 'stable';
+  gameState.lastWindPhase = gameState.wind ? gameState.wind.phase : 'calm';
   gameState.completionRevealTimer = -1;
   gameState.failRevealTimer = -1;
   gameState.pointerTilt = 0;
@@ -545,6 +641,7 @@ function restartChamber() {
   syncDripUI();
   syncSiphonUI();
   syncStabilityUI();
+  syncWindUI();
   gameState.interactionBanner = 'Chamber Restarted — Match Vessel A & B to unlock the Ancient Gate';
 
   if (window.TempleAudio) {
@@ -690,6 +787,9 @@ function showScreen(targetKey) {
     if (gameState.clepsydra) {
       gameState.clepsydra.setDripActive(false);
       syncDripUI();
+    }
+    if (windWarningToast) {
+      windWarningToast.hidden = true;
     }
     gameState.isFailed = false;
     gameState.completionRevealTimer = -1;
@@ -993,12 +1093,32 @@ function update(deltaTime) {
     }
   }
 
-  // Advance crystal & tilting beam physics during active gameplay
+  // Advance desert wind, crystal & tilting beam physics during active gameplay
   if (gameState.activeScreen === 'gameplay' && gameState.balance) {
     const keyTilt = gameState.inputAxes ? gameState.inputAxes.tilt || 0 : 0;
     const combinedTilt = Math.max(-1, Math.min(1, keyTilt + gameState.pointerTilt));
     const isLocked = Boolean(gameState.clepsydra && gameState.clepsydra.gate.isUnlocked);
-    const balResult = gameState.balance.update(safeDelta, gameState.isPaused, combinedTilt, isLocked);
+
+    let windForces = null;
+    if (gameState.wind) {
+      const windFrozen = gameState.isPaused || gameState.isFailed || isLocked;
+      const windSnap = gameState.wind.update(safeDelta, windFrozen);
+      windForces = gameState.wind.getPhysicsForces();
+      if (!windFrozen) {
+        if (
+          windSnap.enabled &&
+          windSnap.phase === 'warning' &&
+          gameState.lastWindPhase !== 'warning' &&
+          window.TempleAudio
+        ) {
+          window.TempleAudio.playChime('warning');
+        }
+        gameState.lastWindPhase = windSnap.phase;
+      }
+      syncWindUI();
+    }
+
+    const balResult = gameState.balance.update(safeDelta, gameState.isPaused, combinedTilt, isLocked, windForces);
 
     if (!gameState.isPaused) {
       syncStabilityUI();
@@ -1024,6 +1144,7 @@ function update(deltaTime) {
           syncSiphonUI();
         }
         syncStabilityUI();
+        syncWindUI();
         gameState.interactionBanner = 'Balance Lost! Crystal shattered — Restart chamber to try again';
         gameState.failRevealTimer = 0.65;
         if (window.TempleAudio) {
@@ -1127,6 +1248,10 @@ function initGame() {
     });
   }
 
+  if (window.DesertWindSystem) {
+    gameState.wind = new window.DesertWindSystem.DesertWind({ enabled: false });
+  }
+
   syncSettingsUI(false);
   selectChamber(1);
   syncDripUI();
@@ -1186,7 +1311,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 10 crystal-balancing physics initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 11 desert wind & erosion mechanics initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);
