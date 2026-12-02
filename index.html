@@ -605,9 +605,9 @@
           <!-- Crystal-Fall Failure Overlay -->
           <div id="crystal-fail-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="fail-title" hidden>
             <div class="pause-card fail-card">
-              <span class="subscreen-kicker fail-kicker">BALANCE LOST</span>
+              <span id="fail-kicker" class="subscreen-kicker fail-kicker">BALANCE LOST</span>
               <h2 id="fail-title" class="subscreen-title">CRYSTAL SHATTERED!</h2>
-              <p class="pause-subtitle">
+              <p id="fail-summary" class="pause-subtitle">
                 The fragile crystal slid off the tilting beam. Restart the chamber and counter-balance with <kbd>Q</kbd> / <kbd>E</kbd>.
               </p>
 
@@ -663,6 +663,8 @@
 
   <!-- External JavaScript modules (classic scripts compatible with file:// and HTTP) -->
   <script src="js/audio.js" defer></script>
+  <script src="js/collision.js" defer></script>
+  <script src="js/stateManager.js" defer></script>
   <script src="js/clepsydra.js" defer></script>
   <script src="js/balance.js" defer></script>
   <script src="js/wind.js" defer></script>

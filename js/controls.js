@@ -64,6 +64,7 @@
       stageWidth,
       stageHeight,
       getObjects,
+      findObjectAtStage,
       isGameplayScreen,
       isGameplayActive,
       onStepSelection,
@@ -135,6 +136,10 @@
       }
 
       const rect = canvas.getBoundingClientRect();
+      if (global.CollisionSystem && global.CollisionSystem.clientToStageSafe) {
+        return global.CollisionSystem.clientToStageSafe(clientX, clientY, rect, stageWidth, stageHeight);
+      }
+
       if (rect.width <= 0 || rect.height <= 0) {
         return { x: 0, y: 0, inBounds: false };
       }
@@ -154,8 +159,15 @@
 
     /**
      * Finds the interactive chamber object under the given stage coordinates.
+     * Rejects out-of-bounds stage points to prevent scaling false collisions.
      */
     function findObjectAt(stageX, stageY) {
+      if (stageX < 0 || stageX > stageWidth || stageY < 0 || stageY > stageHeight) {
+        return null;
+      }
+      if (findObjectAtStage) {
+        return findObjectAtStage(stageX, stageY);
+      }
       const objects = getObjects ? getObjects() : [];
       for (let i = 0; i < objects.length; i++) {
         const obj = objects[i];

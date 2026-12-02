@@ -170,9 +170,17 @@
       this.vy += this.gravity * dt;
       this.y += this.vy * dt;
 
-      if (this.targetVessel && this.y >= this.targetVessel.getSurfaceY()) {
-        this.y = this.targetVessel.getSurfaceY();
-        return 'impact';
+      if (this.targetVessel) {
+        if (global.CollisionSystem && global.CollisionSystem.checkDropletVesselCollision) {
+          const hitTest = global.CollisionSystem.checkDropletVesselCollision(this, this.targetVessel);
+          if (hitTest.hit) {
+            this.y = hitTest.surfaceY;
+            return 'impact';
+          }
+        } else if (this.y >= this.targetVessel.getSurfaceY()) {
+          this.y = this.targetVessel.getSurfaceY();
+          return 'impact';
+        }
       }
 
       return 'falling';
@@ -404,6 +412,16 @@
       this.reset();
     }
 
+    configure(config) {
+      if (!config) return;
+      if (config.x !== undefined) {
+        this.x = config.x;
+      }
+      if (config.openSpeed !== undefined) {
+        this.openSpeed = Math.max(0.2, config.openSpeed);
+      }
+    }
+
     reset() {
       this.isUnlocked = false;
       this.isOpen = false;
@@ -626,6 +644,7 @@
       this.dripper.setActive(false);
       this.siphon.flowRate = 0;
       this.siphon.flowPhase = 0;
+      this.gate.configure(chamber.gate || { openSpeed: chamber.gateOpenSpeed });
       this.gate.reset();
       this.isCompleted = false;
       this.droplets = [];
