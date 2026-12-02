@@ -72,11 +72,17 @@ const settingsDom = {
 
 const exitModal = document.getElementById('exit-modal');
 const exitStayBtn = document.getElementById('btn-exit-stay');
+const pauseOverlay = document.getElementById('pause-overlay');
+const pauseBtn = document.getElementById('btn-pause');
+const resumeBtn = document.getElementById('btn-resume');
+
+let gameController = null;
 
 // Central application state
 const gameState = {
   activeScreen: 'menu',
-  settingsReturnScreen: 'menu',
+  subscreenReturnTarget: 'menu',
+  isPaused: false,
   width: 0,
   height: 0,
   menuWidth: 0,
@@ -93,6 +99,11 @@ const gameState = {
     right: 0.35
   },
   dustMotes: [],
+  selectedObjectId: 'fragile-crystal',
+  hoveredObjectId: null,
+  inputAxes: { x: 0, y: 0 },
+  pulses: [],
+  interactionBanner: 'Selected: Fragile Crystal — W/S/Arrows: Poise • Space/Click: Pulse',
   settings: { ...DEFAULT_SETTINGS }
 };
 
@@ -260,6 +271,95 @@ function syncHudDisplay() {
 }
 
 /**
+ * Looks up an interactive chamber element by its ID.
+ */
+function getObjectById(objectId) {
+  const list = window.TempleRenderer ? window.TempleRenderer.INTERACTIVE_OBJECTS : [];
+  return list.find((item) => item.id === objectId) || null;
+}
+
+/**
+ * Updates the interaction prompt banner on the Canvas.
+ */
+function updateInteractionBanner(obj, actionVerb) {
+  if (!obj) {
+    return;
+  }
+  gameState.interactionBanner = `${actionVerb}: ${obj.name} — ${obj.hint}`;
+}
+
+/**
+ * Moves keyboard selection left (-1) or right (+1) across chamber elements.
+ */
+function stepObjectSelection(direction) {
+  const list = window.TempleRenderer ? window.TempleRenderer.INTERACTIVE_OBJECTS : [];
+  if (list.length === 0) {
+    return;
+  }
+
+  const currentIdx = list.findIndex((item) => item.id === gameState.selectedObjectId);
+  const startIdx = currentIdx === -1 ? 0 : currentIdx;
+  const nextIdx = (startIdx + direction + list.length) % list.length;
+  const nextObj = list[nextIdx];
+
+  gameState.selectedObjectId = nextObj.id;
+  updateInteractionBanner(nextObj, 'Selected');
+  if (window.TempleAudio) {
+    window.TempleAudio.playChime('select');
+  }
+}
+
+/**
+ * Triggers visual activation feedback on an interactive chamber element.
+ */
+function activateChamberObject(objectId, pulseX, pulseY) {
+  const obj = getObjectById(objectId) || getObjectById(gameState.selectedObjectId);
+  if (!obj) {
+    return;
+  }
+
+  gameState.selectedObjectId = obj.id;
+  gameState.pulses.push({
+    x: typeof pulseX === 'number' ? pulseX : obj.centerX,
+    y: typeof pulseY === 'number' ? pulseY : obj.centerY,
+    age: 0,
+    duration: 0.65,
+    maxRadius: 72
+  });
+
+  updateInteractionBanner(obj, 'Activated');
+  if (window.TempleAudio) {
+    window.TempleAudio.playChime('confirm');
+  }
+}
+
+/**
+ * Pauses or resumes the gameplay stage cleanly and resets held keys.
+ */
+function setPaused(paused) {
+  gameState.isPaused = Boolean(paused);
+
+  if (pauseOverlay) {
+    pauseOverlay.hidden = !gameState.isPaused;
+  }
+
+  if (pauseBtn) {
+    pauseBtn.textContent = gameState.isPaused ? '▶ Resume' : '⏸ Pause';
+    pauseBtn.setAttribute('aria-label', gameState.isPaused ? 'Resume Game' : 'Pause Game');
+  }
+
+  if (gameController) {
+    gameController.resetInputs();
+  }
+
+  if (gameState.isPaused && resumeBtn) {
+    resumeBtn.focus({ preventScroll: true });
+  } else if (!gameState.isPaused && gameState.activeScreen === 'gameplay' && canvas) {
+    canvas.focus({ preventScroll: true });
+  }
+}
+
+/**
  * Transitions smoothly between named UI screens.
  */
 function showScreen(targetKey) {
@@ -267,8 +367,21 @@ function showScreen(targetKey) {
     return;
   }
 
-  if (targetKey === 'settings' && gameState.activeScreen !== 'settings') {
-    gameState.settingsReturnScreen = gameState.activeScreen;
+  // Remember return screen when entering Settings or How to Play from Gameplay/Pause
+  if (
+    (targetKey === 'settings' || targetKey === 'howto') &&
+    gameState.activeScreen !== 'settings' &&
+    gameState.activeScreen !== 'howto'
+  ) {
+    gameState.subscreenReturnTarget = gameState.activeScreen;
+  }
+
+  if (targetKey !== 'gameplay' && gameController) {
+    gameController.resetInputs();
+  }
+
+  if (targetKey === 'menu') {
+    setPaused(false);
   }
 
   gameState.activeScreen = targetKey;
@@ -286,6 +399,37 @@ function showScreen(targetKey) {
   if (targetKey === 'gameplay') {
     syncHudDisplay();
     resizeCanvas();
+    if (!gameState.isPaused && canvas) {
+      canvas.focus({ preventScroll: true });
+    }
+  }
+}
+
+/**
+ * Handles Escape key behavior depending on active screen and pause/modal state.
+ */
+function handleEscapeAction() {
+  if (exitModal && !exitModal.hidden) {
+    if (window.TempleAudio) window.TempleAudio.playChime('back');
+    exitModal.hidden = true;
+    return;
+  }
+
+  if (gameState.activeScreen === 'gameplay') {
+    if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
+    setPaused(!gameState.isPaused);
+    return;
+  }
+
+  if (gameState.activeScreen === 'settings' || gameState.activeScreen === 'howto') {
+    if (window.TempleAudio) window.TempleAudio.playChime('back');
+    showScreen(gameState.subscreenReturnTarget || 'menu');
+    return;
+  }
+
+  if (gameState.activeScreen !== 'menu') {
+    if (window.TempleAudio) window.TempleAudio.playChime('back');
+    showScreen('menu');
   }
 }
 
@@ -304,7 +448,18 @@ function bindEventListeners() {
     switch (action) {
       case 'play':
         if (window.TempleAudio) window.TempleAudio.playChime('confirm');
+        setPaused(false);
         showScreen('gameplay');
+        break;
+      case 'toggle-pause':
+        if (gameState.activeScreen === 'gameplay') {
+          if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
+          setPaused(!gameState.isPaused);
+        }
+        break;
+      case 'resume-game':
+        if (window.TempleAudio) window.TempleAudio.playChime('confirm');
+        setPaused(false);
         break;
       case 'level-select':
         if (window.TempleAudio) window.TempleAudio.playChime('click');
@@ -320,7 +475,11 @@ function bindEventListeners() {
         break;
       case 'back-menu':
         if (window.TempleAudio) window.TempleAudio.playChime('back');
-        if (gameState.activeScreen === 'settings' && gameState.settingsReturnScreen === 'gameplay') {
+        if (
+          (gameState.activeScreen === 'settings' || gameState.activeScreen === 'howto') &&
+          gameState.subscreenReturnTarget === 'gameplay' &&
+          !actionBtn.closest('.pause-actions')
+        ) {
           showScreen('gameplay');
         } else {
           showScreen('menu');
@@ -439,30 +598,29 @@ function bindEventListeners() {
       exitModal.hidden = true;
     });
   }
-
-  // Escape key returns cleanly from modal or subscreens
-  window.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') {
-      return;
-    }
-    if (exitModal && !exitModal.hidden) {
-      exitModal.hidden = true;
-      return;
-    }
-    if (gameState.activeScreen !== 'menu') {
-      if (window.TempleAudio) window.TempleAudio.playChime('back');
-      showScreen('menu');
-    }
-  });
 }
 
 /**
- * Updates animation timing each frame.
- * Actual water physics and level progression remain reserved for later phases.
+ * Updates animation timing and visual pulse rings each frame.
+ * Actual water, wind, and balancing physics remain reserved for future phases.
  */
 function update(deltaTime) {
   const safeDelta = Math.min(deltaTime, 0.05);
+
+  // Freeze gameplay visual motion while paused
+  if (gameState.activeScreen === 'gameplay' && gameState.isPaused) {
+    return;
+  }
+
   gameState.elapsedTime += safeDelta;
+
+  // Age and clean up active click/activation pulse rings
+  for (let i = gameState.pulses.length - 1; i >= 0; i--) {
+    gameState.pulses[i].age += safeDelta;
+    if (gameState.pulses[i].age >= gameState.pulses[i].duration) {
+      gameState.pulses.splice(i, 1);
+    }
+  }
 }
 
 /**
@@ -528,6 +686,48 @@ function initGame() {
   syncSettingsUI(false);
   selectChamber(1);
   bindEventListeners();
+
+  // Initialize keyboard & mouse control system
+  if (window.TempleControls) {
+    gameController = window.TempleControls.createController({
+      canvas,
+      stageWidth: window.TempleRenderer.STAGE_WIDTH,
+      stageHeight: window.TempleRenderer.STAGE_HEIGHT,
+      getObjects: () => window.TempleRenderer.INTERACTIVE_OBJECTS,
+      isGameplayScreen: () => gameState.activeScreen === 'gameplay',
+      isGameplayActive: () => gameState.activeScreen === 'gameplay' && !gameState.isPaused,
+      onStepSelection: stepObjectSelection,
+      onActivateSelected: () => activateChamberObject(gameState.selectedObjectId),
+      onEscape: handleEscapeAction,
+      onTogglePause: () => {
+        if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
+        setPaused(!gameState.isPaused);
+      },
+      onHoverChange: (hoveredId) => {
+        gameState.hoveredObjectId = hoveredId;
+        const targetObj = hoveredId ? getObjectById(hoveredId) : getObjectById(gameState.selectedObjectId);
+        updateInteractionBanner(targetObj, hoveredId ? 'Hover' : 'Selected');
+      },
+      onCanvasClick: ({ stageX, stageY, object }) => {
+        if (object) {
+          activateChamberObject(object.id, object.centerX, object.centerY);
+        } else {
+          gameState.pulses.push({
+            x: stageX,
+            y: stageY,
+            age: 0,
+            duration: 0.45,
+            maxRadius: 36
+          });
+          if (window.TempleAudio) window.TempleAudio.playChime('click');
+        }
+      },
+      onAxesChange: (axes) => {
+        gameState.inputAxes = axes;
+      }
+    });
+  }
+
   resizeCanvas();
 
   window.addEventListener('resize', resizeCanvas);
@@ -536,7 +736,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 3 main menu & navigation initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 4 keyboard & mouse controls initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

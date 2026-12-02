@@ -223,6 +223,66 @@
           </article>
         </div>
 
+        <!-- Keyboard & Mouse Controls Guide -->
+        <section class="controls-guide" aria-label="Keyboard and Mouse Controls">
+          <div class="controls-guide-header">
+            <span class="subscreen-kicker">CONTROL SYSTEM</span>
+            <h3>Keyboard &amp; Mouse Controls</h3>
+          </div>
+
+          <div class="controls-grid">
+            <div class="control-item">
+              <div class="keycap-group" aria-hidden="true">
+                <kbd>A</kbd><kbd>D</kbd> <span class="key-or">or</span> <kbd>←</kbd><kbd>→</kbd>
+              </div>
+              <div class="control-copy">
+                <strong>Select / Focus Element</strong>
+                <span>Move focus between vessels, beam, obelisk, crystal, and gate.</span>
+              </div>
+            </div>
+
+            <div class="control-item">
+              <div class="keycap-group" aria-hidden="true">
+                <kbd>W</kbd><kbd>S</kbd> <span class="key-or">or</span> <kbd>↑</kbd><kbd>↓</kbd>
+              </div>
+              <div class="control-copy">
+                <strong>Crystal &amp; Beam Poise</strong>
+                <span>Adjust the directional poise reticle on the active sanctuary mechanism.</span>
+              </div>
+            </div>
+
+            <div class="control-item">
+              <div class="keycap-group" aria-hidden="true">
+                <kbd>Space</kbd> <span class="key-or">or</span> <kbd>Enter</kbd>
+              </div>
+              <div class="control-copy">
+                <strong>Activate Interaction</strong>
+                <span>Trigger a glyph pulse on the currently selected chamber element.</span>
+              </div>
+            </div>
+
+            <div class="control-item">
+              <div class="keycap-group" aria-hidden="true">
+                <kbd>Mouse</kbd> <span class="key-or">Hover &amp; Click</span>
+              </div>
+              <div class="control-copy">
+                <strong>Direct Canvas Control</strong>
+                <span>Hover any object to highlight it; click to select and activate it.</span>
+              </div>
+            </div>
+
+            <div class="control-item control-item-wide">
+              <div class="keycap-group" aria-hidden="true">
+                <kbd>Esc</kbd> <span class="key-or">or</span> <kbd>P</kbd>
+              </div>
+              <div class="control-copy">
+                <strong>Pause / Return</strong>
+                <span>Pause or resume during gameplay, or return to the previous menu screen.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <footer class="subscreen-footer">
           <button type="button" class="temple-btn temple-btn-compact" data-action="back-menu">
             <span class="btn-icon" aria-hidden="true">←</span>
@@ -358,6 +418,9 @@
               <span class="pulse-dot" aria-hidden="true"></span>
               Visual Preview
             </span>
+            <button type="button" id="btn-pause" class="nav-chip-btn" data-action="toggle-pause" aria-label="Pause Game">
+              ⏸ Pause
+            </button>
             <button type="button" class="nav-chip-btn" data-action="settings" aria-label="Open Settings">
               ⚙ Settings
             </button>
@@ -421,13 +484,41 @@
 
         <!-- Central Gameplay Canvas Area -->
         <main id="canvas-stage" class="canvas-stage">
-          <canvas id="gameCanvas" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
+          <canvas id="gameCanvas" tabindex="0" aria-label="Glyph Clepsydra Temple Gameplay Canvas">
             Your browser does not support the HTML5 Canvas element.
           </canvas>
           <span class="corner-accent corner-tl" aria-hidden="true"></span>
           <span class="corner-accent corner-tr" aria-hidden="true"></span>
           <span class="corner-accent corner-bl" aria-hidden="true"></span>
           <span class="corner-accent corner-br" aria-hidden="true"></span>
+
+          <!-- Pause Overlay inside Gameplay Stage -->
+          <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+            <div class="pause-card">
+              <span class="subscreen-kicker">SANCTUARY SUSPENDED</span>
+              <h2 id="pause-title" class="subscreen-title">GAME PAUSED</h2>
+              <p class="pause-subtitle">Press <kbd>Esc</kbd> or <kbd>P</kbd> to resume exploration.</p>
+
+              <div class="pause-actions">
+                <button type="button" id="btn-resume" class="temple-btn temple-btn-primary" data-action="resume-game">
+                  <span class="btn-icon" aria-hidden="true">▶</span>
+                  <span class="btn-text">RESUME</span>
+                </button>
+                <button type="button" class="temple-btn" data-action="how-to-play">
+                  <span class="btn-icon" aria-hidden="true">✦</span>
+                  <span class="btn-text">HOW TO PLAY</span>
+                </button>
+                <button type="button" class="temple-btn" data-action="settings">
+                  <span class="btn-icon" aria-hidden="true">⚙</span>
+                  <span class="btn-text">SETTINGS</span>
+                </button>
+                <button type="button" class="temple-btn temple-btn-subtle" data-action="back-menu">
+                  <span class="btn-icon" aria-hidden="true">←</span>
+                  <span class="btn-text">MAIN MENU</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </main>
 
         <!-- Bottom Temple Plinth Bar -->
@@ -439,7 +530,7 @@
             <span class="legend-item"><i class="dot-blue"></i> Fragile Crystal</span>
             <span class="legend-item"><i class="dot-gold"></i> Ancient Gate</span>
           </div>
-          <span class="footer-note">Press ESC to return to Menu</span>
+          <span id="footer-control-hint" class="footer-note">WASD / Arrows: Focus • Space / Click: Activate • Esc: Pause</span>
         </footer>
 
       </div>
@@ -469,6 +560,7 @@
   <!-- External JavaScript modules (classic scripts compatible with file:// and HTTP) -->
   <script src="js/audio.js" defer></script>
   <script src="js/renderer.js" defer></script>
+  <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

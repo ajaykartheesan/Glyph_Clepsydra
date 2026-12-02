@@ -13,6 +13,76 @@
   const STAGE_HEIGHT = 640;
   const FLOOR_Y = 515;
 
+  // Interactive chamber element hitboxes in virtual stage coordinates (1200x640)
+  const INTERACTIVE_OBJECTS = [
+    {
+      id: 'vessel-left',
+      name: 'Vessel I',
+      hint: 'Click or press Space to inspect primary clepsydra vessel',
+      x: 84,
+      y: 288,
+      w: 122,
+      h: 232,
+      centerX: 145,
+      centerY: 400
+    },
+    {
+      id: 'tilting-beam',
+      name: 'Tilting Beam',
+      hint: 'A/D or Arrows: Focus • W/S: Poise • Space/Click: Pulse',
+      x: 242,
+      y: 350,
+      w: 186,
+      h: 170,
+      centerX: 335,
+      centerY: 413
+    },
+    {
+      id: 'obelisk',
+      name: 'Obelisk',
+      hint: 'Click or press Space to resonate carved glyphs',
+      x: 462,
+      y: 180,
+      w: 106,
+      h: 340,
+      centerX: 515,
+      centerY: 345
+    },
+    {
+      id: 'fragile-crystal',
+      name: 'Fragile Crystal',
+      hint: 'W/S/Arrows: Poise crystal alignment • Space/Click: Pulse',
+      x: 622,
+      y: 300,
+      w: 116,
+      h: 220,
+      centerX: 680,
+      centerY: 392
+    },
+    {
+      id: 'vessel-right',
+      name: 'Vessel II',
+      hint: 'Click or press Space to inspect secondary clepsydra vessel',
+      x: 784,
+      y: 288,
+      w: 122,
+      h: 232,
+      centerX: 845,
+      centerY: 400
+    },
+    {
+      id: 'ancient-gate',
+      name: 'Ancient Gate',
+      hint: 'Click or press Space to pulse the portal glyph seal',
+      x: 956,
+      y: 248,
+      w: 178,
+      h: 272,
+      centerX: 1045,
+      centerY: 382
+    }
+  ];
+
   // Shared color palette (Sandstone Brown, Antique Gold, Glowing Blue)
   const PALETTE = {
     sandAbyss: '#120c08',
@@ -814,10 +884,157 @@
   }
 
   /**
+   * Draws selection/hover corner brackets and directional poise indicator around an interactive object.
+   */
+  function drawObjectHighlight(ctx, obj, isSelected, isHovered, inputAxes, time) {
+    if (!obj || (!isSelected && !isHovered)) {
+      return;
+    }
+
+    ctx.save();
+    const pad = isSelected ? 6 + Math.sin(time * 3.5) * 1.5 : 4;
+    const x = obj.x - pad;
+    const y = obj.y - pad;
+    const w = obj.w + pad * 2;
+    const h = obj.h + pad * 2;
+    const corner = 16;
+
+    // Subtle interior tint when hovered or selected
+    ctx.fillStyle = isSelected ? 'rgba(56, 189, 248, 0.06)' : 'rgba(245, 214, 130, 0.05)';
+    traceRoundedRect(ctx, x, y, w, h, 10);
+    ctx.fill();
+
+    // Glowing corner brackets
+    ctx.strokeStyle = isSelected ? PALETTE.blueBright : PALETTE.goldBright;
+    ctx.lineWidth = isSelected ? 2.5 : 2;
+    ctx.shadowColor = isSelected ? PALETTE.blueCore : PALETTE.goldMid;
+    ctx.shadowBlur = isSelected ? 12 : 6;
+
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(x, y + corner);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + corner, y);
+    // Top-right
+    ctx.moveTo(x + w - corner, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + corner);
+    // Bottom-right
+    ctx.moveTo(x + w, y + h - corner);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x + w - corner, y + h);
+    // Bottom-left
+    ctx.moveTo(x + corner, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + h - corner);
+    ctx.stroke();
+
+    // Floating directional poise reticle if user is pressing WASD / Arrow keys
+    if (isSelected && inputAxes && (inputAxes.x !== 0 || inputAxes.y !== 0)) {
+      const rx = obj.centerX + inputAxes.x * 16;
+      const ry = obj.centerY + inputAxes.y * 16;
+      ctx.strokeStyle = PALETTE.blueBright;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rx - 6, ry);
+      ctx.lineTo(rx + 6, ry);
+      ctx.moveTo(rx, ry - 6);
+      ctx.lineTo(rx, ry + 6);
+      ctx.stroke();
+    }
+
+    // Small focus diamond above selected element
+    if (isSelected) {
+      const markerY = y - 12 + Math.sin(time * 4) * 2;
+      ctx.fillStyle = PALETTE.blueBright;
+      ctx.beginPath();
+      ctx.moveTo(obj.centerX, markerY - 6);
+      ctx.lineTo(obj.centerX + 6, markerY);
+      ctx.lineTo(obj.centerX, markerY + 6);
+      ctx.lineTo(obj.centerX - 6, markerY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws expanding arcane click/activation pulse rings.
+   */
+  function drawPulseEffects(ctx, pulses) {
+    if (!pulses || pulses.length === 0) {
+      return;
+    }
+
+    ctx.save();
+    for (let i = 0; i < pulses.length; i++) {
+      const p = pulses[i];
+      const progress = p.age / p.duration;
+      const alpha = Math.max(0, 1 - progress);
+      const radius = 14 + progress * p.maxRadius;
+
+      ctx.strokeStyle = `rgba(140, 228, 255, ${alpha * 0.85})`;
+      ctx.lineWidth = 2.5 * (1 - progress * 0.5);
+      ctx.shadowColor = PALETTE.blueCore;
+      ctx.shadowBlur = 12 * alpha;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draws a clean top-center interaction prompt pill inside the temple chamber.
+   */
+  function drawInteractionBanner(ctx, text) {
+    if (!text) {
+      return;
+    }
+
+    ctx.save();
+    ctx.font = '600 13px "Segoe UI", sans-serif';
+    const textW = ctx.measureText(text).width;
+    const boxW = Math.min(STAGE_WIDTH - 120, textW + 44);
+    const boxH = 30;
+    const x = (STAGE_WIDTH - boxW) / 2;
+    const y = 76;
+
+    traceRoundedRect(ctx, x, y, boxW, boxH, 15);
+    ctx.fillStyle = 'rgba(20, 14, 9, 0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.blueBright;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, STAGE_WIDTH / 2, y + boxH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  /**
    * Main scene render entry point called every animation frame.
    */
   function renderScene(ctx, state) {
-    const { width, height, elapsedTime, dustMotes, vessels, settings } = state;
+    const {
+      width,
+      height,
+      elapsedTime,
+      dustMotes,
+      vessels,
+      settings,
+      selectedObjectId,
+      hoveredObjectId,
+      inputAxes,
+      pulses,
+      interactionBanner
+    } = state;
 
     // 1. Draw full-bleed sandstone backdrop and floating dust motes
     drawTempleBackdrop(ctx, width, height, elapsedTime);
@@ -845,11 +1062,27 @@
     drawWaterVessel(ctx, 845, vessels.right, `VESSEL II (${Math.round(vessels.right * 100)}%)`, elapsedTime);
     drawAncientGate(ctx, 1045, elapsedTime);
 
+    // 5. Draw interactive hover/focus brackets, pulses, and interaction prompt
+    for (let i = 0; i < INTERACTIVE_OBJECTS.length; i++) {
+      const obj = INTERACTIVE_OBJECTS[i];
+      const isSelected = obj.id === selectedObjectId;
+      const isHovered = obj.id === hoveredObjectId;
+      if (isSelected || isHovered) {
+        drawObjectHighlight(ctx, obj, isSelected, isHovered, inputAxes, elapsedTime);
+      }
+    }
+
+    drawPulseEffects(ctx, pulses);
+    drawInteractionBanner(ctx, interactionBanner);
+
     ctx.restore();
   }
 
-  // Expose renderer utilities globally for main.js
+  // Expose renderer utilities globally for controls.js and main.js
   global.TempleRenderer = {
+    STAGE_WIDTH,
+    STAGE_HEIGHT,
+    INTERACTIVE_OBJECTS,
     createDustMotes,
     renderMenuBackdrop,
     renderScene
