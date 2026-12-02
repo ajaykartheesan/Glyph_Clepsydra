@@ -2365,7 +2365,17 @@ function update(deltaTime) {
         showGameplayNotification('Water level too high', 'high', '⚠', 2.5);
       } else if (matchStatus === 'matched') {
         showGameplayNotification('Water levels matched!', 'success', '✦', 2.2);
+        if (window.TempleAudio) {
+          window.TempleAudio.playChime('match');
+        }
       }
+    } else if (
+      simResult.unlockedNow &&
+      gameState.lastMatchStatus !== 'matched' &&
+      gameState.lastMatchStatus !== 'unlocked' &&
+      window.TempleAudio
+    ) {
+      window.TempleAudio.playChime('match');
     }
     gameState.lastMatchStatus = matchStatus;
 
@@ -2466,15 +2476,33 @@ function update(deltaTime) {
       }
       syncStabilityUI();
 
-      // Notify once when entering crystal WARNING or CRITICAL state
+      // Notify & trigger rate-limited stability/recovery SFX cleanly
       if (!balResult.hasFallen) {
         const sLevel = balResult.stability.level;
         if (sLevel === 'warning' && gameState.lastStabilityLevel === 'stable') {
           showGameplayNotification('Crystal stability warning!', 'warning', '◇', 2.4);
+          if (window.TempleAudio) {
+            window.TempleAudio.playChime('warning');
+          }
         } else if (sLevel === 'critical' && gameState.lastStabilityLevel !== 'critical') {
           showGameplayNotification('Crystal stability warning — critical danger!', 'danger', '⚠', 2.6);
           if (window.TempleAudio) {
             window.TempleAudio.playChime('warning');
+          }
+        } else if (
+          sLevel === 'stable' &&
+          (gameState.lastStabilityLevel === 'warning' || gameState.lastStabilityLevel === 'critical')
+        ) {
+          if (window.TempleAudio && typeof window.TempleAudio.playCrystalBalance === 'function') {
+            window.TempleAudio.playCrystalBalance();
+          }
+        } else if (!isLocked && combinedTilt !== 0 && window.TempleAudio && typeof window.TempleAudio.playCrystalBalance === 'function') {
+          const balSnapNow = gameState.balance.getSnapshot();
+          if (
+            Math.abs(balSnapNow.angleDegrees) > 2.0 &&
+            Math.sign(combinedTilt) !== Math.sign(balSnapNow.angleDegrees)
+          ) {
+            window.TempleAudio.playCrystalBalance();
           }
         }
       }
