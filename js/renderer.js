@@ -38,37 +38,37 @@
       centerY: 400
     },
     {
-      id: 'tilting-beam',
-      name: 'Tilting Beam',
-      hint: 'A/D or Arrows: Focus • W/S: Poise • Space/Click: Pulse',
-      x: 242,
-      y: 350,
-      w: 186,
-      h: 170,
-      centerX: 335,
-      centerY: 413
-    },
-    {
       id: 'obelisk',
       name: 'Obelisk',
       hint: 'Click or press Space to resonate carved glyphs',
-      x: 462,
+      x: 262,
       y: 180,
       w: 106,
       h: 340,
-      centerX: 515,
+      centerX: 315,
       centerY: 345
+    },
+    {
+      id: 'tilting-beam',
+      name: 'Tilting Beam',
+      hint: 'Press Q / E or click beam ends to preview tilt rotation & limits',
+      x: 436,
+      y: 365,
+      w: 288,
+      h: 155,
+      centerX: 580,
+      centerY: 405
     },
     {
       id: 'fragile-crystal',
       name: 'Fragile Crystal',
-      hint: 'W/S/Arrows: Poise crystal alignment • Space/Click: Pulse',
-      x: 622,
-      y: 300,
-      w: 116,
-      h: 220,
-      centerX: 680,
-      centerY: 392
+      hint: 'Seated on Tilting Beam • Press Q / E to inspect crystal stability',
+      x: 525,
+      y: 266,
+      w: 110,
+      h: 132,
+      centerX: 580,
+      centerY: 342
     },
     {
       id: 'vessel-right',
@@ -596,7 +596,7 @@
     }
 
     // 5. Reserved stone foundation pads marking each puzzle mechanism zone
-    const stations = [145, 335, 515, 680, 845, 1045];
+    const stations = [145, 315, 580, 845, 1045];
     ctx.fillStyle = 'rgba(212, 166, 74, 0.25)';
     for (let s = 0; s < stations.length; s++) {
       ctx.fillRect(stations[s] - 46, FLOOR_Y + 4, 92, 4);
@@ -903,72 +903,293 @@
   /**
    * 2. Draws the Tilting Balance Beam on a carved fulcrum pedestal.
    */
-  function drawTiltingBeam(ctx, centerX, time) {
+  /**
+   * 2. Draws the Tilting Stone Balance Beam, Central Fulcrum, Tilt-Limit Arc,
+   * and the Fragile Crystal Payload seated directly along the beam.
+   */
+  function drawBalanceAssembly(ctx, balanceSnapshot, time) {
     ctx.save();
-    const pivotY = FLOOR_Y - 102;
 
-    // Fulcrum triangular sandstone base
+    const beam = balanceSnapshot
+      ? balanceSnapshot.beam
+      : { pivotX: 580, pivotY: 405, length: 260, thickness: 20, angle: 0, maxAngle: (15 * Math.PI) / 180 };
+    const crystal = balanceSnapshot
+      ? balanceSnapshot.crystal
+      : { normalizedPos: 0, floatPhase: time * 2.4, floatAmplitude: 3.2, getLocalAnchor: () => ({ x: 0, y: -10 }) };
+    const stability = balanceSnapshot
+      ? balanceSnapshot.stability
+      : { level: 'stable', label: 'STABLE', risk: 0, stabilityPercent: 100 };
+    const angleDeg = balanceSnapshot ? balanceSnapshot.angleDegrees : 0;
+    const tiltRatio = balanceSnapshot ? balanceSnapshot.tiltRatio : 0;
+
+    const pivotX = beam.pivotX;
+    const pivotY = beam.pivotY;
+    const beamLen = beam.length;
+    const beamH = beam.thickness;
+    const isWarning = stability.level === 'unstable';
+    const isDanger = stability.level === 'danger';
+
+    // 1. Subtle curved tilt-limit gauge arc behind the pivot
+    const arcRadius = beamLen * 0.48;
+    ctx.save();
+    ctx.strokeStyle = isDanger
+      ? 'rgba(248, 113, 113, 0.45)'
+      : isWarning
+        ? 'rgba(252, 211, 77, 0.35)'
+        : 'rgba(212, 166, 74, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    // Right limit arc & left limit arc
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, arcRadius, -beam.maxAngle, beam.maxAngle);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, arcRadius, Math.PI - beam.maxAngle, Math.PI + beam.maxAngle);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Red/amber limit stop ticks at maxAngle ends
+    const limitAngles = [-beam.maxAngle, beam.maxAngle, Math.PI - beam.maxAngle, Math.PI + beam.maxAngle];
+    ctx.strokeStyle = isDanger ? '#f87171' : 'rgba(245, 214, 130, 0.65)';
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < limitAngles.length; i++) {
+      const a = limitAngles[i];
+      ctx.beginPath();
+      ctx.moveTo(pivotX + Math.cos(a) * (arcRadius - 7), pivotY + Math.sin(a) * (arcRadius - 7));
+      ctx.lineTo(pivotX + Math.cos(a) * (arcRadius + 7), pivotY + Math.sin(a) * (arcRadius + 7));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Stepped sandstone & bronze fulcrum pedestal
+    ctx.fillStyle = PALETTE.sandDark;
+    ctx.fillRect(pivotX - 54, FLOOR_Y - 12, 108, 12);
     ctx.fillStyle = PALETTE.sandMid;
     ctx.beginPath();
-    ctx.moveTo(centerX - 42, FLOOR_Y);
-    ctx.lineTo(centerX + 42, FLOOR_Y);
-    ctx.lineTo(centerX + 12, pivotY);
-    ctx.lineTo(centerX - 12, pivotY);
+    ctx.moveTo(pivotX - 42, FLOOR_Y - 12);
+    ctx.lineTo(pivotX + 42, FLOOR_Y - 12);
+    ctx.lineTo(pivotX + 14, pivotY);
+    ctx.lineTo(pivotX - 14, pivotY);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = PALETTE.goldDark;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Rotating beam assembly (purely visual gentle oscillation)
-    const tiltAngle = Math.sin(time * 0.95) * 0.11;
-    ctx.save();
-    ctx.translate(centerX, pivotY);
-    ctx.rotate(tiltAngle);
+    // Carved vertical bronze brace inside fulcrum
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, FLOOR_Y - 14);
+    ctx.lineTo(pivotX, pivotY + 12);
+    ctx.stroke();
 
-    // Main sandstone/bronze beam plank
-    const beamLen = 172;
-    const beamH = 18;
+    // 3. Rotating Stone Balance Beam + Attached Crystal Payload
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(beam.angle);
+
+    // Main sandstone beam plank
     const beamGrad = ctx.createLinearGradient(-beamLen / 2, -beamH / 2, beamLen / 2, beamH / 2);
-    beamGrad.addColorStop(0, '#8b623d');
+    beamGrad.addColorStop(0, '#785231');
     beamGrad.addColorStop(0.5, '#c99e67');
-    beamGrad.addColorStop(1, '#8b623d');
+    beamGrad.addColorStop(1, '#785231');
     traceRoundedRect(ctx, -beamLen / 2, -beamH / 2, beamLen, beamH, 6);
     ctx.fillStyle = beamGrad;
     ctx.fill();
-    ctx.strokeStyle = PALETTE.goldMid;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isDanger ? '#f87171' : isWarning ? '#fcd34d' : PALETTE.goldMid;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Glowing blue balance conduit inlay
-    ctx.fillStyle = PALETTE.blueCore;
-    ctx.shadowColor = PALETTE.blueCore;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(-beamLen / 2 + 20, -2, beamLen - 40, 4);
+    // Stone balance graduations along top beam surface
+    ctx.strokeStyle = 'rgba(20, 14, 9, 0.45)';
+    ctx.lineWidth = 1.4;
+    for (let tx = -beamLen * 0.36; tx <= beamLen * 0.36; tx += beamLen * 0.12) {
+      ctx.beginPath();
+      ctx.moveTo(tx, -beamH / 2 + 1);
+      ctx.lineTo(tx, -beamH / 2 + 6);
+      ctx.stroke();
+    }
+
+    // Glowing cyan/warning balance conduit inlay
+    const conduitColor = isDanger ? '#f87171' : isWarning ? '#fcd34d' : PALETTE.blueCore;
+    ctx.fillStyle = conduitColor;
+    ctx.shadowColor = conduitColor;
+    ctx.shadowBlur = isDanger ? 14 : 8;
+    ctx.fillRect(-beamLen / 2 + 24, -2, beamLen - 48, 4);
     ctx.shadowBlur = 0;
 
-    // Gold counterweight end-caps
+    // Antique gold counterweight end-caps
     ctx.fillStyle = PALETTE.goldBright;
-    traceRoundedRect(ctx, -beamLen / 2 - 4, -14, 14, 28, 4);
+    traceRoundedRect(ctx, -beamLen / 2 - 4, -beamH / 2 - 4, 14, beamH + 8, 4);
     ctx.fill();
-    traceRoundedRect(ctx, beamLen / 2 - 10, -14, 14, 28, 4);
+    traceRoundedRect(ctx, beamLen / 2 - 10, -beamH / 2 - 4, 14, beamH + 8, 4);
     ctx.fill();
-    ctx.restore();
 
-    // Center pivot ring & glowing arcane jewel
+    // 4. Crystal Payload seated directly on top of the beam at its configured position
+    const anchor = crystal.getLocalAnchor();
+    const floatOffset = Math.sin(crystal.floatPhase) * crystal.floatAmplitude;
+
+    ctx.save();
+    ctx.translate(anchor.x, anchor.y);
+
+    // Antique-gold & sandstone contact cradle (firmly touching beam surface)
+    ctx.fillStyle = PALETTE.sandDark;
+    ctx.fillRect(-24, -8, 48, 8);
+    ctx.fillStyle = PALETTE.goldMid;
+    ctx.fillRect(-26, -11, 52, 4);
+    // Gold claw prongs cradling the crystal base
+    ctx.strokeStyle = PALETTE.goldBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-20, -11);
+    ctx.lineTo(-26, -24);
+    ctx.moveTo(20, -11);
+    ctx.lineTo(26, -24);
+    ctx.stroke();
+
+    // Crystal aura (shifts color softly when unstable or in danger)
+    const auraColor = isDanger
+      ? `rgba(248, 113, 113, ${0.32 + 0.2 * Math.sin(time * 9)})`
+      : isWarning
+        ? 'rgba(252, 211, 77, 0.3)'
+        : 'rgba(56, 189, 248, 0.34)';
+    const aura = ctx.createRadialGradient(0, -48 + floatOffset, 4, 0, -48 + floatOffset, 68);
+    aura.addColorStop(0, auraColor);
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -48 + floatOffset, 68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Levitating fragile crystal cluster inside cradle
+    ctx.save();
+    ctx.translate(0, -44 + floatOffset);
+
+    // Flanking secondary shards
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.8)';
+    ctx.beginPath();
+    ctx.moveTo(-20, 20);
+    ctx.lineTo(-26, -6);
+    ctx.lineTo(-14, -20);
+    ctx.lineTo(-8, 18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+    ctx.beginPath();
+    ctx.moveTo(8, 18);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(26, -4);
+    ctx.lineTo(18, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Main faceted cyan crystal spire
+    const crysGrad = ctx.createLinearGradient(-16, -46, 16, 36);
+    crysGrad.addColorStop(0, '#e0f7ff');
+    crysGrad.addColorStop(0.45, '#38bdf8');
+    crysGrad.addColorStop(1, '#0369a1');
+    ctx.fillStyle = crysGrad;
+    ctx.shadowColor = isDanger ? '#f87171' : PALETTE.blueCore;
+    ctx.shadowBlur = isDanger ? 18 : 14;
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.lineTo(18, -14);
+    ctx.lineTo(13, 26);
+    ctx.lineTo(0, 36);
+    ctx.lineTo(-13, 26);
+    ctx.lineTo(-18, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Bright facet ridges & hairline fragility fractures
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.lineTo(0, 36);
+    ctx.moveTo(-18, -14);
+    ctx.lineTo(18, -14);
+    ctx.stroke();
+
+    ctx.strokeStyle = isDanger ? 'rgba(254, 202, 202, 0.9)' : 'rgba(7, 45, 68, 0.78)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8, -8);
+    ctx.lineTo(2, 3);
+    ctx.lineTo(-5, 14);
+    ctx.moveTo(3, -18);
+    ctx.lineTo(11, -6);
+    ctx.stroke();
+
+    // Orbiting tiny crystal sparkles
+    for (let s = 0; s < 3; s++) {
+      const ang = time * 1.6 + s * ((Math.PI * 2) / 3);
+      const sx = Math.cos(ang) * 32;
+      const sy = Math.sin(ang) * 11 - 6;
+      ctx.fillStyle = isDanger ? '#fca5a5' : PALETTE.blueBright;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 4);
+      ctx.lineTo(sx + 3.5, sy);
+      ctx.lineTo(sx, sy + 4);
+      ctx.lineTo(sx - 3.5, sy);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore(); // end floating crystal spire
+    ctx.restore(); // end crystal anchor
+    ctx.restore(); // end rotated beam
+
+    // 5. Center pivot ring & glowing arcane fulcrum jewel (drawn above beam seam)
     ctx.fillStyle = PALETTE.goldMid;
     ctx.beginPath();
-    ctx.arc(centerX, pivotY, 13, 0, Math.PI * 2);
+    ctx.arc(pivotX, pivotY, 13, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = PALETTE.blueBright;
-    ctx.shadowColor = PALETTE.blueCore;
+    ctx.strokeStyle = PALETTE.goldDark;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = isDanger ? '#fca5a5' : isWarning ? '#fde68a' : PALETTE.blueBright;
+    ctx.shadowColor = isDanger ? '#f87171' : PALETTE.blueCore;
     ctx.shadowBlur = 10;
     ctx.beginPath();
-    ctx.arc(centerX, pivotY, 6, 0, Math.PI * 2);
+    ctx.arc(pivotX, pivotY, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    drawElementLabel(ctx, centerX, FLOOR_Y + 34, 'TILTING BEAM');
+    // 6. Unrotated Tilt Angle & Crystal Stability Readout Pill
+    const sign = angleDeg > 0 ? '+' : '';
+    const statusText = `TILT: ${sign}${angleDeg.toFixed(1)}° • ${stability.label}`;
+    ctx.font = '700 11px "Segoe UI", sans-serif';
+    const pillW = ctx.measureText(statusText).width + 24;
+    const pillX = pivotX - pillW / 2;
+    const pillY = FLOOR_Y - 46;
+
+    traceRoundedRect(ctx, pillX, pillY, pillW, 22, 11);
+    ctx.fillStyle = isDanger
+      ? 'rgba(127, 29, 29, 0.9)'
+      : isWarning
+        ? 'rgba(120, 53, 15, 0.88)'
+        : 'rgba(15, 23, 34, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = isDanger
+      ? '#f87171'
+      : isWarning
+        ? '#fcd34d'
+        : tiltRatio > 0.1
+          ? '#38bdf8'
+          : '#34d399';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = isDanger ? '#fecaca' : isWarning ? '#fef3c7' : '#6ee7b7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(statusText, pivotX, pillY + 11.5);
+
+    drawElementLabel(ctx, pivotX, FLOOR_Y + 34, 'TILTING BEAM & CRYSTAL');
     ctx.restore();
   }
 
@@ -1051,114 +1272,6 @@
     }
 
     drawElementLabel(ctx, centerX, FLOOR_Y + 34, 'OBELISK');
-    ctx.restore();
-  }
-
-  /**
-   * 4. Draws the Levitating Fragile Crystal above a stone altar.
-   */
-  function drawFragileCrystal(ctx, centerX, time) {
-    ctx.save();
-    const altarH = 54;
-    const hoverY = FLOOR_Y - altarH - 72 + Math.sin(time * 2.1) * 6;
-
-    // Sandstone altar pedestal
-    ctx.fillStyle = PALETTE.sandMid;
-    ctx.fillRect(centerX - 38, FLOOR_Y - 22, 76, 22);
-    ctx.fillStyle = PALETTE.sandWarm;
-    ctx.fillRect(centerX - 28, FLOOR_Y - altarH, 56, 32);
-    ctx.fillStyle = PALETTE.goldMid;
-    ctx.fillRect(centerX - 32, FLOOR_Y - altarH, 64, 5);
-
-    // Upward arcane glow cone from altar
-    const beamGrad = ctx.createRadialGradient(centerX, hoverY, 6, centerX, hoverY, 82);
-    beamGrad.addColorStop(0, 'rgba(140, 228, 255, 0.36)');
-    beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = beamGrad;
-    ctx.beginPath();
-    ctx.arc(centerX, hoverY, 82, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Central faceted fragile crystal
-    ctx.save();
-    ctx.translate(centerX, hoverY);
-
-    // Left secondary crystal shard
-    ctx.fillStyle = 'rgba(14, 165, 233, 0.78)';
-    ctx.beginPath();
-    ctx.moveTo(-26, 20);
-    ctx.lineTo(-34, -12);
-    ctx.lineTo(-18, -28);
-    ctx.lineTo(-10, 18);
-    ctx.closePath();
-    ctx.fill();
-
-    // Right secondary crystal shard
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
-    ctx.beginPath();
-    ctx.moveTo(12, 18);
-    ctx.lineTo(20, -24);
-    ctx.lineTo(34, -6);
-    ctx.lineTo(24, 22);
-    ctx.closePath();
-    ctx.fill();
-
-    // Main central crystal spire
-    const crysGrad = ctx.createLinearGradient(-20, -56, 20, 46);
-    crysGrad.addColorStop(0, '#e0f7ff');
-    crysGrad.addColorStop(0.45, '#38bdf8');
-    crysGrad.addColorStop(1, '#0369a1');
-    ctx.fillStyle = crysGrad;
-    ctx.shadowColor = PALETTE.blueCore;
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.moveTo(0, -56);
-    ctx.lineTo(22, -16);
-    ctx.lineTo(16, 36);
-    ctx.lineTo(0, 50);
-    ctx.lineTo(-16, 36);
-    ctx.lineTo(-22, -16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Bright facet ridge & hairline fracture lines (signifying fragility)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -56);
-    ctx.lineTo(0, 50);
-    ctx.moveTo(-22, -16);
-    ctx.lineTo(22, -16);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(7, 45, 68, 0.75)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-10, -10);
-    ctx.lineTo(2, 2);
-    ctx.lineTo(-6, 16);
-    ctx.moveTo(4, -22);
-    ctx.lineTo(14, -8);
-    ctx.stroke();
-
-    // Orbiting miniature crystal splinters
-    for (let s = 0; s < 3; s++) {
-      const ang = time * 1.4 + s * ((Math.PI * 2) / 3);
-      const sx = Math.cos(ang) * 40;
-      const sy = Math.sin(ang) * 14 - 8;
-      ctx.fillStyle = PALETTE.blueBright;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - 5);
-      ctx.lineTo(sx + 4, sy);
-      ctx.lineTo(sx, sy + 5);
-      ctx.lineTo(sx - 4, sy);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    drawElementLabel(ctx, centerX, FLOOR_Y + 34, 'FRAGILE CRYSTAL');
     ctx.restore();
   }
 
@@ -1659,6 +1772,23 @@
   }
 
   /**
+   * Updates the Fragile Crystal's interactive hitbox to match its rotated world anchor on the beam.
+   */
+  function syncCrystalHitbox(balanceSnapshot) {
+    if (!balanceSnapshot || !balanceSnapshot.crystalWorld) return;
+    const crystalObj = INTERACTIVE_OBJECTS.find((o) => o.id === 'fragile-crystal');
+    if (!crystalObj) return;
+    const cx = balanceSnapshot.crystalWorld.x;
+    const cy = balanceSnapshot.crystalWorld.y - 44;
+    crystalObj.x = cx - 44;
+    crystalObj.y = cy - 58;
+    crystalObj.w = 88;
+    crystalObj.h = 110;
+    crystalObj.centerX = cx;
+    crystalObj.centerY = cy;
+  }
+
+  /**
    * Main scene render entry point called every animation frame.
    */
   function renderScene(ctx, state) {
@@ -1669,6 +1799,7 @@
       dustMotes,
       vessels,
       clepsydra,
+      balance,
       settings,
       selectedObjectId,
       hoveredObjectId,
@@ -1677,8 +1808,13 @@
       interactionBanner
     } = state;
 
-    // Resolve Vessel A, Vessel B, Dripper, Siphon, Droplets, and Splashes
+    // Resolve Vessel A, Vessel B, Dripper, Siphon, Gate, Droplets, Splashes, and BalanceSystem
     const network = clepsydra ? clepsydra.getSnapshot() : null;
+    const balanceSnap = balance ? balance.getSnapshot() : null;
+    if (balanceSnap) {
+      syncCrystalHitbox(balanceSnap);
+    }
+
     const vesselA = network
       ? network.vesselA
       : { x: 145, baseY: FLOOR_Y, width: 94, height: 184, code: 'A', label: 'Vessel A', variant: 'chalice', waterLevel: vessels.left, targetLevel: 0.5 };
@@ -1711,15 +1847,14 @@
     // 3. Draw temple architecture, stone floor, and siphon connection
     drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
 
-    // 4. Draw Vessel A, Vessel B, Drip Spout, falling droplets, splashes, and chamber elements
+    // 4. Draw Vessel A, Obelisk, Tilting Beam + Crystal Assembly, Vessel B, and Ancient Gate
     drawWaterVessel(ctx, vesselA, elapsedTime, tolerance);
     drawDripSpout(ctx, dripper, elapsedTime);
     drawDroplets(ctx, droplets);
     drawSplashes(ctx, splashes);
 
-    drawTiltingBeam(ctx, 335, elapsedTime);
-    drawObelisk(ctx, 515, elapsedTime);
-    drawFragileCrystal(ctx, 680, elapsedTime);
+    drawObelisk(ctx, 315, elapsedTime);
+    drawBalanceAssembly(ctx, balanceSnap, elapsedTime);
     drawWaterVessel(ctx, vesselB, elapsedTime, tolerance);
     drawAncientGate(ctx, 1045, gate, elapsedTime);
 

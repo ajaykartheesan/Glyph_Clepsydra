@@ -8,13 +8,13 @@
 
 const SETTINGS_STORAGE_KEY = 'glyph_clepsydra_settings_v1';
 
-// Chamber catalog for Level Select, Clepsydra targets, tolerance, and drip/siphon rates
+// Chamber catalog for Level Select, Clepsydra targets, and Beam/Crystal configuration
 const CHAMBERS = [
-  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.25, rightWater: 0.25, targetLeft: 0.50, targetRight: 0.50, tolerance: 0.03, siphonOpen: true, dripRate: 4.5, dropInterval: 0.42, siphonSpeed: 8.5 },
-  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.30, rightWater: 0.30, targetLeft: 0.65, targetRight: 0.45, tolerance: 0.03, siphonOpen: true, dripRate: 5.0, dropInterval: 0.38, siphonSpeed: 9.0 },
-  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.15, rightWater: 0.55, targetLeft: 0.55, targetRight: 0.55, tolerance: 0.03, siphonOpen: false, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0 },
-  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5 },
-  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0 }
+  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.25, rightWater: 0.25, targetLeft: 0.50, targetRight: 0.50, tolerance: 0.03, siphonOpen: true, dripRate: 4.5, dropInterval: 0.42, siphonSpeed: 8.5, crystalPos: 0, beamMaxDeg: 15 },
+  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.30, rightWater: 0.30, targetLeft: 0.65, targetRight: 0.45, tolerance: 0.03, siphonOpen: true, dripRate: 5.0, dropInterval: 0.38, siphonSpeed: 9.0, crystalPos: -0.18, beamMaxDeg: 15 },
+  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.15, rightWater: 0.55, targetLeft: 0.55, targetRight: 0.55, tolerance: 0.03, siphonOpen: false, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0, crystalPos: 0.22, beamMaxDeg: 15 },
+  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5, crystalPos: -0.25, beamMaxDeg: 15 },
+  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0, crystalPos: 0.30, beamMaxDeg: 15 }
 ];
 
 const DEFAULT_SETTINGS = {
@@ -112,13 +112,14 @@ const gameState = {
     right: 0.25
   },
   clepsydra: null,
+  balance: null,
   completionRevealTimer: -1,
   dustMotes: [],
   selectedObjectId: 'fragile-crystal',
   hoveredObjectId: null,
-  inputAxes: { x: 0, y: 0 },
+  inputAxes: { x: 0, y: 0, tilt: 0 },
   pulses: [],
-  interactionBanner: 'Selected: Fragile Crystal — W/S/Arrows: Poise • Space/Click: Pulse',
+  interactionBanner: 'Selected: Fragile Crystal — Press Q / E to inspect beam tilt & crystal stability',
   settings: { ...DEFAULT_SETTINGS }
 };
 
@@ -235,6 +236,10 @@ function selectChamber(levelNumber) {
 
   if (gameState.clepsydra) {
     gameState.clepsydra.configureForChamber(chamber);
+  }
+
+  if (gameState.balance) {
+    gameState.balance.configureForChamber(chamber);
   }
 
   // Update Level Select cards visual selection
@@ -449,6 +454,10 @@ function restartChamber() {
     gameState.vessels.right = snap.rightRatio;
   }
 
+  if (gameState.balance) {
+    gameState.balance.reset();
+  }
+
   gameState.pulses = [];
   gameState.completionRevealTimer = -1;
   showLevelCompleteModal(false);
@@ -527,6 +536,20 @@ function activateChamberObject(objectId, pulseX, pulseY) {
 
   if (obj.id === 'siphon-valve') {
     toggleSiphonValve();
+    return;
+  }
+
+  if (obj.id === 'tilting-beam' && gameState.balance) {
+    const clickX = typeof pulseX === 'number' ? pulseX : obj.centerX;
+    const offset = clickX - gameState.balance.beam.pivotX;
+    if (Math.abs(offset) > 18) {
+      gameState.balance.nudgeTilt(offset > 0 ? 0.07 : -0.07);
+    } else {
+      gameState.balance.setTilt(0);
+    }
+    const bSnap = gameState.balance.getSnapshot();
+    gameState.interactionBanner = `Tilting Beam: ${bSnap.angleDegrees.toFixed(1)}° • Crystal ${bSnap.stability.label}`;
+    if (window.TempleAudio) window.TempleAudio.playChime('select');
     return;
   }
 
@@ -886,6 +909,12 @@ function update(deltaTime) {
     }
   }
 
+  // Advance crystal & tilting beam animation during active gameplay
+  if (gameState.activeScreen === 'gameplay' && gameState.balance) {
+    const tiltInput = gameState.inputAxes ? gameState.inputAxes.tilt || 0 : 0;
+    gameState.balance.update(safeDelta, gameState.isPaused, tiltInput);
+  }
+
   if (gameState.completionRevealTimer > 0) {
     gameState.completionRevealTimer -= safeDelta;
     if (gameState.completionRevealTimer <= 0) {
@@ -963,6 +992,15 @@ function initGame() {
     });
   }
 
+  if (window.CrystalBalanceSystem) {
+    gameState.balance = new window.CrystalBalanceSystem.BalanceSystem({
+      pivotX: 580,
+      pivotY: 405,
+      length: 260,
+      thickness: 20
+    });
+  }
+
   syncSettingsUI(false);
   selectChamber(1);
   syncDripUI();
@@ -993,7 +1031,7 @@ function initGame() {
       },
       onCanvasClick: ({ stageX, stageY, object }) => {
         if (object) {
-          activateChamberObject(object.id, object.centerX, object.centerY);
+          activateChamberObject(object.id, stageX, stageY);
         } else {
           gameState.pulses.push({
             x: stageX,
@@ -1019,7 +1057,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 8 matching & gate mechanism initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 9 crystal & tilting beam system initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

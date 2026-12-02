@@ -48,6 +48,8 @@
     if (event.code === 'KeyP' || key === 'p') return 'pause';
     if (event.code === 'KeyF' || key === 'f') return 'flow';
     if (event.code === 'KeyG' || key === 'g') return 'siphon';
+    if (event.code === 'KeyQ' || key === 'q') return 'tilt-left';
+    if (event.code === 'KeyE' || key === 'e') return 'tilt-right';
     return null;
   }
 
@@ -89,8 +91,10 @@
     function recomputeAxes() {
       const x = (pressedDirections.has('right') ? 1 : 0) - (pressedDirections.has('left') ? 1 : 0);
       const y = (pressedDirections.has('down') ? 1 : 0) - (pressedDirections.has('up') ? 1 : 0);
+      const tilt =
+        (pressedDirections.has('tilt-right') ? 1 : 0) - (pressedDirections.has('tilt-left') ? 1 : 0);
       if (onAxesChange) {
-        onAxesChange({ x, y });
+        onAxesChange({ x, y, tilt });
       }
     }
 
@@ -214,7 +218,14 @@
         return;
       }
 
-      if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {
+      if (
+        action === 'left' ||
+        action === 'right' ||
+        action === 'up' ||
+        action === 'down' ||
+        action === 'tilt-left' ||
+        action === 'tilt-right'
+      ) {
         pressedDirections.add(action);
         recomputeAxes();
 
