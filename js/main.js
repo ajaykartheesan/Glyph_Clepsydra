@@ -8,13 +8,13 @@
 
 const SETTINGS_STORAGE_KEY = 'glyph_clepsydra_settings_v1';
 
-// Chamber catalog for Level Select and HUD preview (no level progression logic yet)
+// Chamber catalog for Level Select and Two-Node Clepsydra configuration
 const CHAMBERS = [
-  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.65, rightWater: 0.35 },
-  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.50, rightWater: 0.50 },
-  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.80, rightWater: 0.20 },
-  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.40, rightWater: 0.70 },
-  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.25, rightWater: 0.75 }
+  { id: 1, name: 'Hall of First Flow', timer: '02:30', leftWater: 0.65, rightWater: 0.35, targetWater: 0.50 },
+  { id: 2, name: 'Bridge of Equilibrium', timer: '03:00', leftWater: 0.50, rightWater: 0.50, targetWater: 0.50 },
+  { id: 3, name: 'Shattered Prism Vault', timer: '03:15', leftWater: 0.80, rightWater: 0.20, targetWater: 0.50 },
+  { id: 4, name: 'Gale of the Sunken Spire', timer: '03:45', leftWater: 0.40, rightWater: 0.70, targetWater: 0.55 },
+  { id: 5, name: 'Heart of the Clepsydra', timer: '04:00', leftWater: 0.25, rightWater: 0.75, targetWater: 0.50 }
 ];
 
 const DEFAULT_SETTINGS = {
@@ -51,8 +51,10 @@ const hudElements = {
   timer: document.getElementById('hud-timer'),
   waterLeftFill: document.getElementById('hud-water-left-fill'),
   waterLeftValue: document.getElementById('hud-water-left-value'),
+  waterLeftTrack: document.getElementById('hud-water-left-track'),
   waterRightFill: document.getElementById('hud-water-right-fill'),
-  waterRightValue: document.getElementById('hud-water-right-value')
+  waterRightValue: document.getElementById('hud-water-right-value'),
+  waterRightTrack: document.getElementById('hud-water-right-track')
 };
 
 // Settings DOM controls
@@ -98,6 +100,7 @@ const gameState = {
     left: 0.65,
     right: 0.35
   },
+  clepsydra: null,
   dustMotes: [],
   selectedObjectId: 'fragile-crystal',
   hoveredObjectId: null,
@@ -218,6 +221,10 @@ function selectChamber(levelNumber) {
   gameState.vessels.left = chamber.leftWater;
   gameState.vessels.right = chamber.rightWater;
 
+  if (gameState.clepsydra) {
+    gameState.clepsydra.configureForChamber(chamber);
+  }
+
   // Update Level Select cards visual selection
   const cards = document.querySelectorAll('.level-card');
   cards.forEach((card) => {
@@ -256,17 +263,24 @@ function syncHudDisplay() {
     hudElements.timer.textContent = gameState.timerText;
   }
 
-  const leftPct = Math.round(gameState.vessels.left * 100);
-  const rightPct = Math.round(gameState.vessels.right * 100);
+  const snapshot = gameState.clepsydra ? gameState.clepsydra.getSnapshot() : null;
+  const leftPct = snapshot ? snapshot.leftPercent : Math.round(gameState.vessels.left * 100);
+  const rightPct = snapshot ? snapshot.rightPercent : Math.round(gameState.vessels.right * 100);
 
   if (hudElements.waterLeftFill && hudElements.waterLeftValue) {
     hudElements.waterLeftFill.style.width = `${leftPct}%`;
     hudElements.waterLeftValue.textContent = `${leftPct}%`;
+    if (hudElements.waterLeftTrack) {
+      hudElements.waterLeftTrack.setAttribute('aria-valuenow', String(leftPct));
+    }
   }
 
   if (hudElements.waterRightFill && hudElements.waterRightValue) {
     hudElements.waterRightFill.style.width = `${rightPct}%`;
     hudElements.waterRightValue.textContent = `${rightPct}%`;
+    if (hudElements.waterRightTrack) {
+      hudElements.waterRightTrack.setAttribute('aria-valuenow', String(rightPct));
+    }
   }
 }
 
@@ -682,6 +696,14 @@ function initGame() {
 
   gameState.settings = loadSettings();
   gameState.dustMotes = window.TempleRenderer.createDustMotes(30);
+
+  if (window.ClepsydraNetwork) {
+    gameState.clepsydra = new window.ClepsydraNetwork.ClepsydraSystem({
+      vesselAX: 145,
+      vesselBX: 845,
+      floorY: 515
+    });
+  }
 
   syncSettingsUI(false);
   selectChamber(1);

@@ -17,8 +17,8 @@
   const INTERACTIVE_OBJECTS = [
     {
       id: 'vessel-left',
-      name: 'Vessel I',
-      hint: 'Click or press Space to inspect primary clepsydra vessel',
+      name: 'Vessel A',
+      hint: 'Click or press Space to inspect Clepsydra Vessel A',
       x: 84,
       y: 288,
       w: 122,
@@ -61,8 +61,8 @@
     },
     {
       id: 'vessel-right',
-      name: 'Vessel II',
-      hint: 'Click or press Space to inspect secondary clepsydra vessel',
+      name: 'Vessel B',
+      hint: 'Click or press Space to inspect Clepsydra Vessel B',
       x: 784,
       y: 288,
       w: 122,
@@ -332,53 +332,124 @@
   }
 
   /**
-   * Draws reserved siphon pipe connections and glowing floor aqueduct channels
-   * linking Vessel I, Vessel II, and the Ancient Gate.
+   * Draws the ancient bronze-and-sandstone siphon pipe connecting Vessel A and Vessel B,
+   * plus the temple's floor aqueduct link toward the Ancient Gate.
    */
-  function drawSiphonConduits(ctx, time) {
+  function drawSiphonConduits(ctx, siphon, time) {
     ctx.save();
-    const conduitGlow = 0.45 + Math.sin(time * 1.8) * 0.15;
+    const conduitGlow = 0.5 + Math.sin(time * 2.0) * 0.16;
 
-    // Bronze siphon outlet pipes descending from Vessel I (145) and Vessel II (845) into floor channel
-    const vesselCenters = [145, 845];
-    for (let i = 0; i < vesselCenters.length; i++) {
-      const vx = vesselCenters[i];
-      const side = i === 0 ? 1 : -1;
-      const pipeX = vx + side * 48;
+    // 1. Stone floor trench housing the Vessel A <-> Vessel B siphon pipe
+    const trenchLeft = 175;
+    const trenchRight = 815;
+    const trenchY = siphon ? siphon.trenchY : FLOOR_Y + 21;
 
-      // Pipe elbow & vertical drop into stone conduit
-      ctx.strokeStyle = PALETTE.goldDark;
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(vx + side * 42, FLOOR_Y - 56);
-      ctx.lineTo(pipeX + side * 14, FLOOR_Y - 56);
-      ctx.lineTo(pipeX + side * 14, FLOOR_Y + 21);
-      ctx.stroke();
-
-      // Inner glowing cyan conduit core inside siphon pipe
-      ctx.strokeStyle = `rgba(56, 189, 248, ${conduitGlow * 0.85})`;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Bronze valve collar ring
-      ctx.fillStyle = PALETTE.goldMid;
-      ctx.fillRect(pipeX + side * 14 - 6, FLOOR_Y - 34, 12, 6);
-    }
-
-    // Main recessed floor aqueduct channel connecting the chamber mechanisms
     ctx.fillStyle = '#140e09';
-    ctx.fillRect(110, FLOOR_Y + 16, STAGE_WIDTH - 220, 10);
-    ctx.strokeStyle = 'rgba(212, 166, 74, 0.35)';
+    ctx.fillRect(trenchLeft, trenchY - 6, trenchRight - trenchLeft, 12);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.36)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(110, FLOOR_Y + 16, STAGE_WIDTH - 220, 10);
+    ctx.strokeRect(trenchLeft, trenchY - 6, trenchRight - trenchLeft, 12);
 
-    ctx.fillStyle = `rgba(56, 189, 248, ${conduitGlow})`;
+    // Subtle secondary floor glyph channel continuing from Vessel B toward Ancient Gate
+    ctx.fillStyle = `rgba(56, 189, 248, ${conduitGlow * 0.48})`;
+    ctx.fillRect(855, trenchY - 2, 190, 4);
+
+    // 2. Articulated Siphon Pipe between Vessel A and Vessel B
+    const points = siphon
+      ? siphon.getPathPoints()
+      : [
+          { x: 196, y: FLOOR_Y - 50 },
+          { x: 218, y: FLOOR_Y - 50 },
+          { x: 218, y: trenchY },
+          { x: 772, y: trenchY },
+          { x: 772, y: FLOOR_Y - 50 },
+          { x: 794, y: FLOOR_Y - 50 }
+        ];
+
+    // Outer sandstone/bronze pipe casing
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#6f4e28';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.stroke();
+
+    // Antique gold pipe highlight rim
+    ctx.strokeStyle = PALETTE.goldMid;
+    ctx.lineWidth = 8.5;
+    ctx.stroke();
+
+    // Dark recessed sight-glass core
+    ctx.strokeStyle = '#092230';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // Subtle glowing cyan fluid-network pulse along the siphon pipe
+    ctx.save();
+    ctx.strokeStyle = `rgba(56, 189, 248, ${conduitGlow})`;
     ctx.shadowColor = PALETTE.blueCore;
     ctx.shadowBlur = 10;
-    ctx.fillRect(114, FLOOR_Y + 19, STAGE_WIDTH - 228, 4);
-    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Animated idle cyan energy dash gliding gently along the pipe
+    ctx.strokeStyle = 'rgba(155, 231, 255, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([16, 44]);
+    ctx.lineDashOffset = -time * 28;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 3. Connection port flange collars at Vessel A and Vessel B
+    const startPt = points[0];
+    const endPt = points[points.length - 1];
+    const flanges = [startPt, endPt];
+    for (let f = 0; f < flanges.length; f++) {
+      const pt = flanges[f];
+      ctx.fillStyle = PALETTE.goldBright;
+      traceRoundedRect(ctx, pt.x - 5, pt.y - 10, 10, 20, 3);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.goldDark;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Glowing cyan connection jewel
+      ctx.fillStyle = PALETTE.blueBright;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Bronze collar brackets along the horizontal siphon span
+    const collarXs = [275, 425, 595, 735];
+    for (let c = 0; c < collarXs.length; c++) {
+      const cx = collarXs[c];
+      ctx.fillStyle = PALETTE.goldMid;
+      ctx.fillRect(cx - 4, trenchY - 7, 8, 14);
+      ctx.strokeStyle = PALETTE.sandAbyss;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 4, trenchY - 7, 8, 14);
+    }
+
+    // 5. Network connection badge along the lower floor plinth
+    ctx.font = '600 11px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const netText = 'SIPHON NETWORK: VESSEL A ⟷ VESSEL B';
+    const netW = ctx.measureText(netText).width + 24;
+    traceRoundedRect(ctx, 495 - netW / 2, STAGE_HEIGHT - 44, netW, 22, 11);
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.blueBright;
+    ctx.fillText(netText, 495, STAGE_HEIGHT - 32.5);
 
     ctx.restore();
   }
@@ -386,7 +457,7 @@
   /**
    * Draws middle-ground temple pillars, carved frieze, reserved station pads, and stone floor.
    */
-  function drawChamberArchitecture(ctx, time) {
+  function drawChamberArchitecture(ctx, siphon, time) {
     // 1. Background recessed arches and wall glyphs
     drawBackgroundAlcoves(ctx, time);
 
@@ -492,7 +563,7 @@
     }
 
     // 6. Siphon conduits and glowing floor aqueduct channel
-    drawSiphonConduits(ctx, time);
+    drawSiphonConduits(ctx, siphon, time);
   }
 
   /**
@@ -542,118 +613,231 @@
   }
 
   /**
-   * 1. Draws a Clepsydra Water Vessel with glowing animated liquid placeholder.
+   * 1. Draws a visually distinct carved sandstone Clepsydra Water Vessel (Vessel A or Vessel B)
+   * with visible stone interior, measurement markings, target line, and glowing cyan water.
    */
-  function drawWaterVessel(ctx, centerX, fillRatio, label, time) {
+  function drawWaterVessel(ctx, vessel, time) {
     ctx.save();
-    const vesselW = 86;
-    const vesselH = 180;
+    const centerX = vessel.x;
+    const baseY = vessel.baseY;
+    const outerW = vessel.width;
+    const outerH = vessel.height;
     const pedestalH = 26;
-    const vesselX = centerX - vesselW / 2;
-    const vesselY = FLOOR_Y - pedestalH - vesselH;
+    const outerX = centerX - outerW / 2;
+    const outerY = baseY - pedestalH - outerH;
+    const isVariantA = vessel.variant !== 'monolith';
+    const fillRatio = vessel.waterLevel;
+    const targetLevel = vessel.targetLevel !== undefined ? vessel.targetLevel : 0.5;
+    const percent = Math.round(fillRatio * 100);
 
-    // Soft glowing blue aura behind the vessel
-    const aura = ctx.createRadialGradient(centerX, vesselY + vesselH * 0.6, 10, centerX, vesselY + vesselH * 0.6, 95);
-    aura.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    // 1. Soft glowing cyan aura behind the vessel
+    const aura = ctx.createRadialGradient(centerX, outerY + outerH * 0.6, 12, centerX, outerY + outerH * 0.6, 100);
+    aura.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
     aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(centerX, vesselY + vesselH * 0.6, 95, 0, Math.PI * 2);
+    ctx.arc(centerX, outerY + outerH * 0.6, 100, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sandstone pedestal base
+    // 2. Stepped sandstone pedestal base (distinct silhouettes for Vessel A vs Vessel B)
+    ctx.fillStyle = PALETTE.sandDark;
+    ctx.fillRect(centerX - (isVariantA ? 52 : 58), baseY - 12, isVariantA ? 104 : 116, 12);
     ctx.fillStyle = PALETTE.sandMid;
-    ctx.fillRect(centerX - 54, FLOOR_Y - pedestalH, 108, pedestalH);
+    ctx.fillRect(centerX - 48, baseY - pedestalH, 96, 14);
     ctx.fillStyle = PALETTE.goldMid;
-    ctx.fillRect(centerX - 58, FLOOR_Y - pedestalH - 5, 116, 6);
+    ctx.fillRect(centerX - 54, baseY - pedestalH - 4, 108, 5);
 
-    // Vessel glass/alabaster body
-    traceRoundedRect(ctx, vesselX, vesselY, vesselW, vesselH, 12);
-    ctx.fillStyle = 'rgba(13, 28, 38, 0.72)';
+    // 3. Carved outer sandstone container body
+    const stoneGrad = ctx.createLinearGradient(outerX, outerY, outerX + outerW, outerY + outerH);
+    stoneGrad.addColorStop(0, isVariantA ? '#b88a55' : '#a27444');
+    stoneGrad.addColorStop(0.5, isVariantA ? '#885f39' : '#734e2c');
+    stoneGrad.addColorStop(1, '#4c321d');
+    ctx.fillStyle = stoneGrad;
+
+    if (isVariantA) {
+      // Vessel A: Carved Chalice Sandstone Container with side buttress handles
+      traceRoundedRect(ctx, outerX, outerY, outerW, outerH, 14);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.goldMid;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Side carved stone handles/buttresses
+      ctx.fillStyle = PALETTE.sandWarm;
+      ctx.fillRect(outerX - 7, outerY + 34, 7, 56);
+      ctx.fillRect(outerX + outerW, outerY + 34, 7, 56);
+      ctx.strokeStyle = PALETTE.goldDark;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(outerX - 7, outerY + 34, 7, 56);
+      ctx.strokeRect(outerX + outerW, outerY + 34, 7, 56);
+    } else {
+      // Vessel B: Tapered Sandstone Monolith Urn with horizontal bronze bands
+      ctx.beginPath();
+      ctx.moveTo(outerX + 8, outerY);
+      ctx.lineTo(outerX + outerW - 8, outerY);
+      ctx.lineTo(outerX + outerW, outerY + outerH);
+      ctx.lineTo(outerX, outerY + outerH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.goldMid;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Decorative horizontal bronze-gold reinforcement bands
+      ctx.fillStyle = PALETTE.goldDark;
+      ctx.fillRect(outerX + 2, outerY + 48, outerW - 4, 6);
+      ctx.fillRect(outerX + 1, outerY + 124, outerW - 2, 6);
+    }
+
+    // 4. Recessed cutaway interior chamber showing inside stone wall & glowing water
+    const winX = outerX + 14;
+    const winY = outerY + 18;
+    const winW = outerW - 28;
+    const winH = outerH - 34;
+
+    traceRoundedRect(ctx, winX, winY, winW, winH, isVariantA ? 14 : 6);
+    ctx.fillStyle = '#0c1821';
     ctx.fill();
 
-    // Clip interior for animated water fill
     ctx.save();
-    traceRoundedRect(ctx, vesselX + 3, vesselY + 3, vesselW - 6, vesselH - 6, 9);
+    traceRoundedRect(ctx, winX + 2, winY + 2, winW - 4, winH - 4, isVariantA ? 12 : 4);
     ctx.clip();
 
-    const waterHeight = (vesselH - 10) * fillRatio;
-    const waterTopY = vesselY + vesselH - 5 - waterHeight;
-
-    // Glowing water gradient
-    const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, vesselY + vesselH);
-    waterGrad.addColorStop(0, '#7dd3fc');
-    waterGrad.addColorStop(0.2, '#38bdf8');
-    waterGrad.addColorStop(1, '#075985');
-    ctx.fillStyle = waterGrad;
-
-    // Gentle decorative surface wave
-    ctx.beginPath();
-    ctx.moveTo(vesselX, vesselY + vesselH);
-    ctx.lineTo(vesselX, waterTopY);
-    for (let dx = 0; dx <= vesselW; dx += 6) {
-      const wave = Math.sin(time * 2.6 + dx * 0.09 + centerX * 0.02) * 3;
-      ctx.lineTo(vesselX + dx, waterTopY + wave);
-    }
-    ctx.lineTo(vesselX + vesselW, vesselY + vesselH);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bright surface meniscus line
-    ctx.strokeStyle = '#e0f7ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let dx = 0; dx <= vesselW; dx += 6) {
-      const wave = Math.sin(time * 2.6 + dx * 0.09 + centerX * 0.02) * 3;
-      if (dx === 0) ctx.moveTo(vesselX + dx, waterTopY + wave);
-      else ctx.lineTo(vesselX + dx, waterTopY + wave);
-    }
-    ctx.stroke();
-
-    // Decorative rising bubbles inside water
-    ctx.fillStyle = 'rgba(224, 247, 255, 0.65)';
-    for (let b = 0; b < 4; b++) {
-      const progress = ((time * (0.28 + b * 0.07) + b * 0.25) % 1);
-      const by = vesselY + vesselH - 12 - progress * Math.max(12, waterHeight - 14);
-      const bx = centerX - 20 + b * 13 + Math.sin(time * 3 + b) * 3;
-      if (by > waterTopY + 6) {
-        ctx.beginPath();
-        ctx.arc(bx, by, 2.2 + (b % 2), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-
-    // Outer bronze & gold frame + graduation ticks
-    traceRoundedRect(ctx, vesselX, vesselY, vesselW, vesselH, 12);
-    ctx.strokeStyle = PALETTE.goldMid;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Top gold collar cap
-    ctx.fillStyle = PALETTE.goldMid;
-    traceRoundedRect(ctx, vesselX - 6, vesselY - 8, vesselW + 12, 12, 4);
-    ctx.fill();
-
-    // Glass reflection highlight + measurement ticks
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(vesselX + 12, vesselY + 18);
-    ctx.lineTo(vesselX + 12, vesselY + vesselH - 18);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(245, 214, 130, 0.55)';
-    ctx.lineWidth = 1.5;
-    for (let t = 1; t <= 4; t++) {
-      const ty = vesselY + (vesselH / 5) * t;
+    // Subtle carved stone ribs inside the dry upper cavity
+    ctx.strokeStyle = 'rgba(201, 158, 103, 0.14)';
+    ctx.lineWidth = 1;
+    for (let ry = winY + 22; ry < winY + winH; ry += 22) {
       ctx.beginPath();
-      ctx.moveTo(vesselX + vesselW - 14, ty);
-      ctx.lineTo(vesselX + vesselW - 4, ty);
+      ctx.moveTo(winX, ry);
+      ctx.lineTo(winX + winW, ry);
       ctx.stroke();
     }
 
-    drawElementLabel(ctx, centerX, FLOOR_Y + 34, label);
+    // Water fill calculation
+    const usableH = winH - 8;
+    const waterH = usableH * fillRatio;
+    const waterTopY = winY + winH - 4 - waterH;
+    const wavePhaseOffset = isVariantA ? 0.4 : 2.5;
+
+    // Glowing cyan/blue water body
+    const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, winY + winH);
+    waterGrad.addColorStop(0, '#9be7ff');
+    waterGrad.addColorStop(0.18, '#38bdf8');
+    waterGrad.addColorStop(0.7, '#0284c7');
+    waterGrad.addColorStop(1, '#07486b');
+    ctx.fillStyle = waterGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(winX, winY + winH);
+    ctx.lineTo(winX, waterTopY);
+    for (let dx = 0; dx <= winW; dx += 5) {
+      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * 2.8;
+      ctx.lineTo(winX + dx, waterTopY + wave);
+    }
+    ctx.lineTo(winX + winW, winY + winH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bright distinguishable surface meniscus highlight
+    ctx.strokeStyle = '#e0f7ff';
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = PALETTE.blueCore;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    for (let dx = 0; dx <= winW; dx += 5) {
+      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * 2.8;
+      if (dx === 0) ctx.moveTo(winX + dx, waterTopY + wave);
+      else ctx.lineTo(winX + dx, waterTopY + wave);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Subtle rising idle bubbles inside the glowing fluid
+    ctx.fillStyle = 'rgba(224, 247, 255, 0.65)';
+    for (let b = 0; b < 4; b++) {
+      const progress = (time * (0.24 + b * 0.06) + b * 0.25 + wavePhaseOffset * 0.1) % 1;
+      const by = winY + winH - 10 - progress * Math.max(10, waterH - 14);
+      const bx = centerX - 16 + b * 11 + Math.sin(time * 2.8 + b) * 2.5;
+      if (by > waterTopY + 7) {
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.8 + (b % 2) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Target equilibrium reference line across the window
+    const targetY = winY + winH - 4 - usableH * targetLevel;
+    ctx.strokeStyle = 'rgba(245, 214, 130, 0.72)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(winX + 4, targetY);
+    ctx.lineTo(winX + winW - 4, targetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.restore();
+
+    // Window frame & glass sheen
+    traceRoundedRect(ctx, winX, winY, winW, winH, isVariantA ? 14 : 6);
+    ctx.strokeStyle = PALETTE.goldMid;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(winX + 7, winY + 14);
+    ctx.lineTo(winX + 7, winY + winH - 14);
+    ctx.stroke();
+
+    // 5. Graduated measurement markings (25%, 50%, 75%) etched onto stone bezel
+    const tickSideX = isVariantA ? winX + winW + 2 : winX - 10;
+    ctx.strokeStyle = PALETTE.goldBright;
+    ctx.lineWidth = 1.5;
+    for (let q = 1; q <= 3; q++) {
+      const ty = winY + winH - 4 - usableH * (q * 0.25);
+      const tickLen = q === 2 ? 9 : 6;
+      ctx.beginPath();
+      ctx.moveTo(tickSideX, ty);
+      ctx.lineTo(tickSideX + tickLen, ty);
+      ctx.stroke();
+    }
+
+    // 6. Carved crown cap & Vessel A / B medallion badge
+    ctx.fillStyle = PALETTE.goldMid;
+    traceRoundedRect(ctx, outerX - 6, outerY - 8, outerW + 12, 12, 4);
+    ctx.fill();
+
+    // Vessel Letter Medallion (A or B)
+    ctx.fillStyle = PALETTE.sandAbyss;
+    ctx.beginPath();
+    ctx.arc(centerX, outerY - 2, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.goldBright;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.goldBright;
+    ctx.font = 'bold 12px "Palatino Linotype", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(vessel.code || 'A', centerX, outerY - 1.5);
+
+    // Clear percentage readout inside upper cavity or just above surface
+    const badgeY = Math.max(winY + 14, Math.min(winY + winH - 16, waterTopY - 13));
+    ctx.fillStyle = 'rgba(11, 24, 34, 0.84)';
+    traceRoundedRect(ctx, centerX - 22, badgeY - 9, 44, 18, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#e0f7ff';
+    ctx.font = 'bold 11px "Segoe UI", sans-serif';
+    ctx.fillText(`${percent}%`, centerX, badgeY + 0.5);
+
+    // Bottom plaque label
+    drawElementLabel(ctx, centerX, baseY + 34, `${(vessel.label || 'VESSEL').toUpperCase()} • ${percent}%`);
     ctx.restore();
   }
 
@@ -1224,6 +1408,7 @@
       elapsedTime,
       dustMotes,
       vessels,
+      clepsydra,
       settings,
       selectedObjectId,
       hoveredObjectId,
@@ -1231,6 +1416,16 @@
       pulses,
       interactionBanner
     } = state;
+
+    // Resolve Vessel A, Vessel B, and Siphon from ClepsydraSystem (or fallback snapshot)
+    const network = clepsydra ? clepsydra.getSnapshot() : null;
+    const vesselA = network
+      ? network.vesselA
+      : { x: 145, baseY: FLOOR_Y, width: 94, height: 184, code: 'A', label: 'Vessel A', variant: 'chalice', waterLevel: vessels.left, targetLevel: 0.5 };
+    const vesselB = network
+      ? network.vesselB
+      : { x: 845, baseY: FLOOR_Y, width: 96, height: 184, code: 'B', label: 'Vessel B', variant: 'monolith', waterLevel: vessels.right, targetLevel: 0.5 };
+    const siphon = network ? network.siphon : null;
 
     // 1. Draw full-bleed sandstone backdrop and floating dust motes
     drawTempleBackdrop(ctx, width, height, elapsedTime);
@@ -1247,15 +1442,15 @@
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
-    // 3. Draw temple architecture & floor
-    drawChamberArchitecture(ctx, elapsedTime);
+    // 3. Draw temple architecture, stone floor, and siphon connection
+    drawChamberArchitecture(ctx, siphon, elapsedTime);
 
-    // 4. Draw all five placeholder puzzle elements across the temple chamber
-    drawWaterVessel(ctx, 145, vessels.left, `VESSEL I (${Math.round(vessels.left * 100)}%)`, elapsedTime);
+    // 4. Draw Vessel A, Vessel B, and all other chamber elements
+    drawWaterVessel(ctx, vesselA, elapsedTime);
     drawTiltingBeam(ctx, 335, elapsedTime);
     drawObelisk(ctx, 515, elapsedTime);
     drawFragileCrystal(ctx, 680, elapsedTime);
-    drawWaterVessel(ctx, 845, vessels.right, `VESSEL II (${Math.round(vessels.right * 100)}%)`, elapsedTime);
+    drawWaterVessel(ctx, vesselB, elapsedTime);
     drawAncientGate(ctx, 1045, elapsedTime);
 
     // 5. Draw interactive hover/focus brackets, pulses, and interaction prompt

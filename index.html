@@ -184,7 +184,7 @@
             <h3>Water-Clock Vessels</h3>
             <p>
               Twin clepsydra vessels regulate time and pressure inside each temple chamber.
-              Monitor Vessel I and Vessel II gauges closely to achieve target equilibrium before
+              Monitor Vessel A and Vessel B gauges closely to achieve target equilibrium before
               the chamber timer runs out.
             </p>
           </article>
@@ -461,20 +461,20 @@
             <div class="water-gauges">
               <div class="water-gauge">
                 <div class="water-gauge-meta">
-                  <span>Vessel I</span>
+                  <span>Vessel A</span>
                   <span id="hud-water-left-value">65%</span>
                 </div>
-                <div class="water-track" role="progressbar" aria-label="Vessel I water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
+                <div id="hud-water-left-track" class="water-track" role="progressbar" aria-label="Vessel A water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
                   <div id="hud-water-left-fill" class="water-fill" style="width: 65%;"></div>
                 </div>
               </div>
 
               <div class="water-gauge">
                 <div class="water-gauge-meta">
-                  <span>Vessel II</span>
+                  <span>Vessel B</span>
                   <span id="hud-water-right-value">35%</span>
                 </div>
-                <div class="water-track" role="progressbar" aria-label="Vessel II water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
+                <div id="hud-water-right-track" class="water-track" role="progressbar" aria-label="Vessel B water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
                   <div id="hud-water-right-fill" class="water-fill" style="width: 35%;"></div>
                 </div>
               </div>
@@ -559,6 +559,7 @@
 
   <!-- External JavaScript modules (classic scripts compatible with file:// and HTTP) -->
   <script src="js/audio.js" defer></script>
+  <script src="js/clepsydra.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>
