@@ -1854,14 +1854,30 @@
     const { particles, strength, direction, phase } = windSnap;
     const isGust = phase === 'gust';
 
-    // Subtle warm desert haze sweep during active gusts
+    // Subtle warm desert haze sweep during active gusts (kept light so objects remain legible)
     if (isGust && strength > 0.35) {
-      ctx.fillStyle = `rgba(212, 166, 74, ${(strength - 0.35) * 0.08})`;
+      ctx.fillStyle = `rgba(212, 166, 74, ${(strength - 0.35) * 0.09})`;
       ctx.fillRect(20, 62, STAGE_WIDTH - 40, FLOOR_Y - 62);
     }
 
-    const streakLen = isGust ? 12 + strength * 26 : 3 + strength * 8;
+    const streakLen = isGust ? 15 + strength * 30 : 3 + strength * 9;
     const dir = Math.abs(direction) > 0.05 ? Math.sign(direction) : 1;
+
+    // Sweeping wind streamlines during warning / gust bursts
+    if ((isGust || phase === 'warning') && strength > 0.25) {
+      const waveAlpha = isGust ? 0.22 + strength * 0.14 : 0.11;
+      ctx.strokeStyle = `rgba(245, 214, 130, ${waveAlpha})`;
+      ctx.lineWidth = isGust ? 1.8 : 1.1;
+      const offsetShift = ((windSnap.particles[0] ? windSnap.particles[0].x : 0) % 240) * dir;
+      for (let w = 0; w < 3; w++) {
+        const yBase = 150 + w * 115;
+        const startX = 70 + w * 110 + offsetShift * 0.25;
+        ctx.beginPath();
+        ctx.moveTo(startX, yBase);
+        ctx.quadraticCurveTo(startX + dir * 95, yBase - 14, startX + dir * 190, yBase + 6);
+        ctx.stroke();
+      }
+    }
 
     ctx.lineCap = 'round';
     for (let i = 0; i < particles.length; i++) {

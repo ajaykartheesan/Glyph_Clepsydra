@@ -37,6 +37,7 @@
      * Configures wind behavior for a chamber (e.g., disabled for Level 1, active for Level 2).
      */
     configure(config = {}) {
+      this.particleCount = Math.max(12, config.particleCount || 42);
       this.config = {
         enabled: Boolean(config.enabled),
         baseStrength: clamp(config.baseStrength ?? 0.28, 0, 1),

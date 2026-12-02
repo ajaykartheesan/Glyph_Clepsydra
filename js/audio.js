@@ -160,8 +160,65 @@
     }
   }
 
+  /**
+   * Plays a synthesized desert wind gust whoosh using filtered Web Audio noise.
+   */
+  function playWindGust(strength = 0.75) {
+    if (!currentSettings.sfxEnabled) {
+      return;
+    }
+
+    const sfxLevel = currentSettings.masterVolume * currentSettings.sfxVolume;
+    if (sfxLevel <= 0.01) {
+      return;
+    }
+
+    const ctx = ensureContext();
+    if (!ctx || typeof ctx.createBuffer !== 'function' || typeof ctx.createBufferSource !== 'function') {
+      return;
+    }
+
+    try {
+      const duration = 1.05;
+      const sampleRate = ctx.sampleRate || 44100;
+      const frameCount = Math.max(1, Math.floor(sampleRate * duration));
+      const buffer = ctx.createBuffer(1, frameCount, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 1.8;
+      const now = ctx.currentTime;
+      filter.frequency.setValueAtTime(240, now);
+      filter.frequency.exponentialRampToValueAtTime(560, now + 0.35);
+      filter.frequency.exponentialRampToValueAtTime(210, now + duration);
+
+      const gain = ctx.createGain();
+      const peak = Math.min(0.11, sfxLevel * (0.05 + Math.min(1, Math.max(0, strength)) * 0.06));
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.25);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      noise.start(now);
+      noise.stop(now + duration + 0.02);
+    } catch (err) {
+      // Ignore audio errors cleanly
+    }
+  }
+
   global.TempleAudio = {
     updateSettings,
-    playChime
+    playChime,
+    playWindGust
   };
 })(window);

@@ -34,10 +34,35 @@ const DEFAULT_LEVEL_1 = {
   introMessage: 'Welcome to Awakening. Match Vessel A and Vessel B at 50% while keeping the crystal steady.'
 };
 
-// Chamber catalog using standalone Level 1 module plus chamber configurations for Levels 2-5
+const DEFAULT_LEVEL_2 = {
+  id: 2,
+  name: 'Desert Trial',
+  difficulty: 'Medium',
+  environment: 'Ancient sandstone temple exposed to desert winds',
+  timer: '03:00',
+  durationSeconds: 180,
+  leftWater: 0.30,
+  rightWater: 0.30,
+  targetLeft: 0.65,
+  targetRight: 0.45,
+  tolerance: 0.03,
+  siphonOpen: true,
+  dripRate: 5.4,
+  dropInterval: 0.36,
+  siphonSpeed: 10.5,
+  crystalPos: -0.18,
+  beamMaxDeg: 15,
+  gate: { x: 1045, openSpeed: 0.9 },
+  wind: { enabled: true, particleCount: 56, baseStrength: 0.28, gustStrength: 0.85, gustPeriod: 11.0, warningLeadTime: 2.4, gustDuration: 3.2, directionPeriod: 16.0, crystalPushGain: 0.42, beamTorqueGain: 0.22 },
+  objective: 'Manage the two-node clepsydra water network, maintain crystal balance and unlock the ancient gate.',
+  shortObjective: 'Match A 65% & B 45% • Counter Desert Wind',
+  introMessage: 'Welcome to Desert Trial. Manage water flow, close Siphon at 45%, and counteract strong gusts!'
+};
+
+// Chamber catalog using standalone Level 1 & Level 2 modules plus preview configs for Levels 3-5
 const CHAMBERS = [
   (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_1) || DEFAULT_LEVEL_1,
-  { id: 2, name: 'Bridge of Equilibrium', difficulty: 'Adept', timer: '03:00', durationSeconds: 180, leftWater: 0.30, rightWater: 0.30, targetLeft: 0.65, targetRight: 0.45, tolerance: 0.03, siphonOpen: true, dripRate: 5.0, dropInterval: 0.38, siphonSpeed: 9.0, crystalPos: -0.18, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.28, gustStrength: 0.85, gustPeriod: 11.0, warningLeadTime: 2.4, gustDuration: 3.2, directionPeriod: 16.0, crystalPushGain: 0.42, beamTorqueGain: 0.22 } },
+  (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_2) || DEFAULT_LEVEL_2,
   { id: 3, name: 'Shattered Prism Vault', difficulty: 'Scholar', timer: '03:15', durationSeconds: 195, leftWater: 0.15, rightWater: 0.55, targetLeft: 0.55, targetRight: 0.55, tolerance: 0.03, siphonOpen: false, dripRate: 5.5, dropInterval: 0.36, siphonSpeed: 10.0, crystalPos: 0.22, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.32, gustStrength: 0.88, gustPeriod: 10.5, warningLeadTime: 2.2, gustDuration: 3.4, directionPeriod: 14.0, crystalPushGain: 0.45, beamTorqueGain: 0.24 } },
   { id: 4, name: 'Gale of the Sunken Spire', difficulty: 'Master', timer: '03:45', durationSeconds: 225, leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5, crystalPos: -0.25, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.38, gustStrength: 0.94, gustPeriod: 9.5, warningLeadTime: 2.0, gustDuration: 3.6, directionPeriod: 12.0, crystalPushGain: 0.48, beamTorqueGain: 0.26 } },
   { id: 5, name: 'Heart of the Clepsydra', difficulty: 'Grandmaster', timer: '04:00', durationSeconds: 240, leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0, crystalPos: 0.30, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.42, gustStrength: 0.96, gustPeriod: 9.0, warningLeadTime: 2.0, gustDuration: 3.8, directionPeriod: 11.0, crystalPushGain: 0.50, beamTorqueGain: 0.28 } }
@@ -1006,9 +1031,11 @@ function triggerLevelWin() {
     return false;
   }
 
-  // Unlock Level 2 when Level 1 (Awakening) is completed
+  // Unlock next chamber upon completion (Level 1 -> Level 2, Level 2 -> Level 3)
   if (gameState.level === 1) {
     unlockChamber(2);
+  } else if (gameState.level === 2) {
+    unlockChamber(3);
   }
 
   if (gameState.scoreManager) {
@@ -1137,11 +1164,24 @@ function toggleSiphonValve() {
 function goToNextChamber() {
   const nextLevel = gameState.level < gameState.maxLevels ? gameState.level + 1 : 1;
   loadLevel(nextLevel, { enterPlaying: true });
+  maybeShowLevelIntro(nextLevel);
   if (canvas) {
     canvas.focus({ preventScroll: true });
   }
   if (window.TempleAudio) {
     window.TempleAudio.playChime('confirm');
+  }
+}
+
+function maybeShowLevelIntro(levelNumber) {
+  if (
+    (levelNumber === 1 || levelNumber === 2) &&
+    gameState.hasShownIntroForLevel !== levelNumber &&
+    !gameState.isPaused &&
+    (!gameState.stateManager || !gameState.stateManager.isOutcomeLocked())
+  ) {
+    gameState.hasShownIntroForLevel = levelNumber;
+    setGuideVisible(true);
   }
 }
 
@@ -1397,15 +1437,7 @@ function showScreen(targetKey) {
   if (targetKey === 'gameplay') {
     syncHudDisplay();
     resizeCanvas();
-    if (
-      gameState.level === 1 &&
-      gameState.hasShownIntroForLevel !== 1 &&
-      !gameState.isPaused &&
-      (!gameState.stateManager || !gameState.stateManager.isOutcomeLocked())
-    ) {
-      gameState.hasShownIntroForLevel = 1;
-      setGuideVisible(true);
-    }
+    maybeShowLevelIntro(gameState.level);
     if (!gameState.isPaused && canvas) {
       canvas.focus({ preventScroll: true });
     }
@@ -1773,6 +1805,14 @@ function update(deltaTime) {
           if (window.TempleAudio) {
             window.TempleAudio.playChime('warning');
           }
+        } else if (
+          windSnap.enabled &&
+          windSnap.phase === 'gust' &&
+          gameState.lastWindPhase !== 'gust' &&
+          window.TempleAudio &&
+          typeof window.TempleAudio.playWindGust === 'function'
+        ) {
+          window.TempleAudio.playWindGust(windSnap.strength);
         }
         gameState.lastWindPhase = windSnap.phase;
       }
@@ -1819,23 +1859,42 @@ function update(deltaTime) {
         triggerGameOver('crystal_fell');
       }
 
-      // Level 1 contextual guidance hints when player appears stuck or off-balance
-      if (gameState.level === 1 && window.TempleLevels && window.TempleLevels.getLevel1ContextualHint) {
-        if (!gameState.hasUsedDrip && !gateUnlocked && !gameState.isFailed) {
+      // Contextual guidance hints for Level 1 & Level 2
+      if (window.TempleLevels && !gateUnlocked) {
+        if (!gameState.hasUsedDrip && !gameState.isFailed) {
           gameState.idleDripSeconds += safeDelta;
         }
         const cSnap = gameState.clepsydra ? gameState.clepsydra.getSnapshot() : null;
-        const nextHint = window.TempleLevels.getLevel1ContextualHint({
-          idleSeconds: gameState.idleDripSeconds,
-          hasUsedDrip: gameState.hasUsedDrip,
-          isSiphonOpen: cSnap ? cSnap.isSiphonOpen : true,
-          leftRatio: cSnap ? cSnap.leftRatio : 0.25,
-          rightRatio: cSnap ? cSnap.rightRatio : 0.25,
-          matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
-          stabilityLevel: balResult.stability.level,
-          isGateUnlocked: gateUnlocked,
-          isFailed: gameState.isFailed
-        });
+        const wSnap = gameState.wind ? gameState.wind.getSnapshot() : null;
+        let nextHint = '';
+        if (gameState.level === 1 && window.TempleLevels.getLevel1ContextualHint) {
+          nextHint = window.TempleLevels.getLevel1ContextualHint({
+            idleSeconds: gameState.idleDripSeconds,
+            hasUsedDrip: gameState.hasUsedDrip,
+            isSiphonOpen: cSnap ? cSnap.isSiphonOpen : true,
+            leftRatio: cSnap ? cSnap.leftRatio : 0.25,
+            rightRatio: cSnap ? cSnap.rightRatio : 0.25,
+            matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
+            stabilityLevel: balResult.stability.level,
+            isGateUnlocked: gateUnlocked,
+            isFailed: gameState.isFailed
+          });
+        } else if (gameState.level === 2 && window.TempleLevels.getLevel2ContextualHint) {
+          nextHint = window.TempleLevels.getLevel2ContextualHint({
+            idleSeconds: gameState.idleDripSeconds,
+            hasUsedDrip: gameState.hasUsedDrip,
+            isSiphonOpen: cSnap ? cSnap.isSiphonOpen : true,
+            leftRatio: cSnap ? cSnap.leftRatio : 0.30,
+            rightRatio: cSnap ? cSnap.rightRatio : 0.30,
+            targetRight: cSnap && cSnap.vesselB ? cSnap.vesselB.targetLevel : 0.45,
+            matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
+            stabilityLevel: balResult.stability.level,
+            windPhase: wSnap ? wSnap.phase : 'breeze',
+            windDirection: wSnap ? wSnap.direction : 1,
+            isGateUnlocked: gateUnlocked,
+            isFailed: gameState.isFailed
+          });
+        }
         if (nextHint !== gameState.lastContextualHint) {
           syncContextualHintUI(nextHint);
         }
@@ -2036,7 +2095,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 14 Level 1 (Awakening) initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 15 Level 2 (Desert Trial) initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);
