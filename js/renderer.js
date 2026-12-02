@@ -350,11 +350,20 @@
    * Draws elaborate gilded sanctuary filigree, concentric obelisk stage halo rings,
    * and glowing rune conduits for Level 5 (Final Obelisk).
    */
-  function drawFinalObeliskDetails(ctx, stages, gateUnlocked, time) {
+  function drawFinalObeliskDetails(ctx, stages, gateUnlocked, time, particlesAllowed = true) {
     ctx.save();
     const cx = 580;
     const cy = 265;
     const completedCount = stages ? stages.filter((s) => s.completed).length : 0;
+    const pillarAlpha = gateUnlocked ? 0.24 : 0.06 + completedCount * 0.05;
+
+    // Ascending celestial energy pillar rising smoothly behind Final Obelisk rings
+    const beamGrad = ctx.createLinearGradient(cx, cy - 170, cx, FLOOR_Y - 12);
+    beamGrad.addColorStop(0, 'rgba(140, 228, 255, 0)');
+    beamGrad.addColorStop(0.45, gateUnlocked ? `rgba(110, 231, 183, ${pillarAlpha})` : `rgba(140, 228, 255, ${pillarAlpha})`);
+    beamGrad.addColorStop(1, 'rgba(245, 214, 130, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(cx - 44, cy - 170, 88, FLOOR_Y - cy + 158);
 
     // Three concentric golden & cyan arcane rings reflecting Stages 1..3 progress
     for (let ring = 0; ring < 3; ring++) {
@@ -387,15 +396,17 @@
     ctx.stroke();
 
     // Ascending celestial energy wisps in the Final Obelisk sanctum
-    for (let w = 0; w < 6; w++) {
-      const progress = ((time * 0.28 + w * 0.17) % 1 + 1) % 1;
-      const wx = cx + Math.sin(time * 1.4 + w * 1.2) * (54 + w * 10);
-      const wy = cy + 90 - progress * 210;
-      const wAlpha = Math.sin(progress * Math.PI) * (gateUnlocked ? 0.85 : 0.45);
-      ctx.fillStyle = w % 2 === 0 ? `rgba(140, 228, 255, ${wAlpha})` : `rgba(245, 214, 130, ${wAlpha})`;
-      ctx.beginPath();
-      ctx.arc(wx, wy, 2.2 + (w % 2) * 0.9, 0, Math.PI * 2);
-      ctx.fill();
+    if (particlesAllowed) {
+      for (let w = 0; w < 6; w++) {
+        const progress = ((time * 0.28 + w * 0.17) % 1 + 1) % 1;
+        const wx = cx + Math.sin(time * 1.4 + w * 1.2) * (54 + w * 10);
+        const wy = cy + 90 - progress * 210;
+        const wAlpha = Math.sin(progress * Math.PI) * (gateUnlocked ? 0.85 : 0.45);
+        ctx.fillStyle = w % 2 === 0 ? `rgba(140, 228, 255, ${wAlpha})` : `rgba(245, 214, 130, ${wAlpha})`;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 2.2 + (w % 2) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -486,6 +497,7 @@
         ctx.lineDashOffset = -auxConduit.flowPhase;
         ctx.stroke();
         ctx.setLineDash([]);
+        drawFlowBeadsAlongPath(ctx, pts, time, flowRate, 3);
       }
     }
 
@@ -584,6 +596,45 @@
   }
 
   /**
+   * Draws directional glowing water beads smoothly along a multi-segment pipe path.
+   */
+  function drawFlowBeadsAlongPath(ctx, points, time, flowRate, beadCount = 5) {
+    if (!points || points.length < 2) {
+      return;
+    }
+    const segLens = [];
+    let totalLen = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+      const dx = points[i + 1].x - points[i].x;
+      const dy = points[i + 1].y - points[i].y;
+      const len = Math.hypot(dx, dy);
+      segLens.push(len);
+      totalLen += len;
+    }
+    if (totalLen <= 1) {
+      return;
+    }
+    const dirSign = flowRate >= 0 ? 1 : -1;
+    const baseTravel = ((time * 145 * dirSign) % totalLen + totalLen) % totalLen;
+    ctx.fillStyle = '#e0f7ff';
+    for (let b = 0; b < beadCount; b++) {
+      let dist = (baseTravel + (b * totalLen) / beadCount) % totalLen;
+      for (let s = 0; s < segLens.length; s++) {
+        if (dist <= segLens[s]) {
+          const t = segLens[s] > 0 ? dist / segLens[s] : 0;
+          const bx = points[s].x + (points[s + 1].x - points[s].x) * t;
+          const by = points[s].y + (points[s + 1].y - points[s].y) * t;
+          ctx.beginPath();
+          ctx.arc(bx, by, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        dist -= segLens[s];
+      }
+    }
+  }
+
+  /**
    * Draws the ancient bronze-and-sandstone siphon pipe connecting Vessel A and Vessel B,
    * plus the temple's floor aqueduct link toward the Ancient Gate.
    */
@@ -665,37 +716,7 @@
       ctx.lineDashOffset = -(siphon ? siphon.flowPhase : 0);
       ctx.stroke();
       ctx.setLineDash([]);
-
-      // Moving cyan flow beads following the exact pipe segment geometry
-      const segLens = [];
-      let totalLen = 0;
-      for (let i = 0; i < points.length - 1; i++) {
-        const dx = points[i + 1].x - points[i].x;
-        const dy = points[i + 1].y - points[i].y;
-        const len = Math.hypot(dx, dy);
-        segLens.push(len);
-        totalLen += len;
-      }
-      if (totalLen > 1) {
-        const dirSign = flowRate >= 0 ? 1 : -1;
-        const baseTravel = ((time * 145 * dirSign) % totalLen + totalLen) % totalLen;
-        ctx.fillStyle = '#e0f7ff';
-        for (let b = 0; b < 5; b++) {
-          let dist = (baseTravel + (b * totalLen) / 5) % totalLen;
-          for (let s = 0; s < segLens.length; s++) {
-            if (dist <= segLens[s]) {
-              const t = segLens[s] > 0 ? dist / segLens[s] : 0;
-              const bx = points[s].x + (points[s + 1].x - points[s].x) * t;
-              const by = points[s].y + (points[s + 1].y - points[s].y) * t;
-              ctx.beginPath();
-              ctx.arc(bx, by, 3.1, 0, Math.PI * 2);
-              ctx.fill();
-              break;
-            }
-            dist -= segLens[s];
-          }
-        }
-      }
+      drawFlowBeadsAlongPath(ctx, points, time, flowRate, 5);
     }
     ctx.restore();
 
@@ -917,7 +938,9 @@
    * 1. Draws a visually distinct carved sandstone Clepsydra Water Vessel (Vessel A or Vessel B)
    * with visible stone interior, measurement markings, target line, and glowing cyan water.
    */
-  function drawWaterVessel(ctx, vessel, time, tolerance) {
+  function drawWaterVessel(ctx, vessel, time, tolerance, options = {}) {
+    const reducedMotion = Boolean(options.reducedMotion);
+    const particlesAllowed = options.particlesAllowed !== false;
     ctx.save();
     const centerX = vessel.x;
     const baseY = vessel.baseY;
@@ -1023,7 +1046,8 @@
     const waterH = usableH * fillRatio;
     const waterTopY = winY + winH - 4 - waterH;
     const wavePhaseOffset = isVariantA ? 0.4 : 2.5;
-    const waveAmp = 2.6 + (vessel.surfaceAgitation || 0) * 2.4;
+    const rawWaveAmp = 2.6 + (vessel.surfaceAgitation || 0) * 2.4;
+    const waveAmp = reducedMotion ? rawWaveAmp * 0.25 : rawWaveAmp;
     const waveFreq = isVariantA ? 2.5 : 2.1;
 
     // Glowing cyan/blue water body with dual-harmonic wave motion
@@ -1064,7 +1088,7 @@
     ctx.shadowBlur = 0;
 
     // Harmonic match shimmer sparkles across target zone when vessel water matches
-    if (matchState === 'matched') {
+    if (matchState === 'matched' && particlesAllowed) {
       ctx.fillStyle = 'rgba(209, 250, 229, 0.85)';
       for (let sp = 0; sp < 3; sp++) {
         const sx = winX + 12 + ((sp * 19 + time * 16) % Math.max(20, winW - 24));
@@ -1075,16 +1099,18 @@
       }
     }
 
-    // Subtle rising idle bubbles inside the glowing fluid
-    ctx.fillStyle = 'rgba(224, 247, 255, 0.65)';
-    for (let b = 0; b < 4; b++) {
-      const progress = (time * (0.24 + b * 0.06) + b * 0.25 + wavePhaseOffset * 0.1) % 1;
-      const by = winY + winH - 10 - progress * Math.max(10, waterH - 14);
-      const bx = centerX - 16 + b * 11 + Math.sin(time * 2.8 + b) * 2.5;
-      if (by > waterTopY + 7) {
-        ctx.beginPath();
-        ctx.arc(bx, by, 1.8 + (b % 2) * 0.9, 0, Math.PI * 2);
-        ctx.fill();
+    // Subtle rising idle bubbles inside the glowing fluid (respects particle/motion settings)
+    if (particlesAllowed) {
+      ctx.fillStyle = 'rgba(224, 247, 255, 0.65)';
+      for (let b = 0; b < 4; b++) {
+        const progress = (time * (0.24 + b * 0.06) + b * 0.25 + wavePhaseOffset * 0.1) % 1;
+        const by = winY + winH - 10 - progress * Math.max(10, waterH - 14);
+        const bx = centerX - 16 + b * 11 + Math.sin(time * 2.8 + b) * 2.5;
+        if (by > waterTopY + 7) {
+          ctx.beginPath();
+          ctx.arc(bx, by, 1.8 + (b % 2) * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 
@@ -1184,14 +1210,17 @@
   /**
    * Draws the faceted glowing cyan crystal cluster (shared by seated & falling states).
    */
-  function drawCrystalCluster(ctx, offsetX, offsetY, isWarning, isDanger, time, isShattered) {
+  function drawCrystalCluster(ctx, offsetX, offsetY, isWarning, isDanger, time, isShattered, options = {}) {
+    const reducedMotion = Boolean(options.reducedMotion);
+    const particlesAllowed = options.particlesAllowed !== false;
     ctx.save();
     ctx.translate(offsetX, offsetY);
 
+    const dangerPulse = reducedMotion ? 0.38 : 0.32 + 0.2 * Math.sin(time * 9);
     const auraColor = isDanger
-      ? `rgba(248, 113, 113, ${0.32 + 0.2 * Math.sin(time * 9)})`
+      ? `rgba(248, 113, 113, ${dangerPulse})`
       : isWarning
-        ? 'rgba(252, 211, 77, 0.3)'
+        ? 'rgba(252, 211, 77, 0.32)'
         : 'rgba(56, 189, 248, 0.34)';
     const aura = ctx.createRadialGradient(0, -4, 4, 0, -4, 68);
     aura.addColorStop(0, auraColor);
@@ -1221,7 +1250,7 @@
     ctx.fill();
 
     // Subtle crystal micro-rotation & glowing specular light sweep
-    const subtleRot = isShattered ? 0 : Math.sin(time * 1.45) * 0.042;
+    const subtleRot = isShattered || reducedMotion ? 0 : Math.sin(time * 1.45) * 0.042;
     ctx.rotate(subtleRot);
 
     // Main faceted spire
@@ -1243,9 +1272,18 @@
     ctx.fill();
     ctx.shadowBlur = 0;
 
+    // Crisp outer prismatic rim so crystal stays clearly visible against storm haze
+    ctx.strokeStyle = isDanger
+      ? 'rgba(254, 202, 202, 0.85)'
+      : isWarning
+        ? 'rgba(253, 230, 138, 0.8)'
+        : 'rgba(224, 247, 255, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
     // Animated diagonal facet reflection sheen across the crystal prism
     if (!isShattered) {
-      const sheenShift = Math.sin(time * 2.1) * 10;
+      const sheenShift = reducedMotion ? 0 : Math.sin(time * 2.1) * 10;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
       ctx.beginPath();
       ctx.moveTo(-6 + sheenShift * 0.3, -34);
@@ -1276,7 +1314,7 @@
     ctx.lineTo(11, -6);
     ctx.stroke();
 
-    if (!isShattered) {
+    if (!isShattered && particlesAllowed) {
       for (let s = 0; s < 3; s++) {
         const ang = time * 1.6 + s * ((Math.PI * 2) / 3);
         const sx = Math.cos(ang) * 32;
@@ -1299,7 +1337,9 @@
    * 2. Draws the Tilting Stone Balance Beam, Central Fulcrum, Tilt-Limit Arc,
    * and the Fragile Crystal Payload seated directly along the beam.
    */
-  function drawBalanceAssembly(ctx, balanceSnapshot, time) {
+  function drawBalanceAssembly(ctx, balanceSnapshot, time, options = {}) {
+    const reducedMotion = Boolean(options.reducedMotion);
+    const particlesAllowed = options.particlesAllowed !== false;
     ctx.save();
 
     const beam = balanceSnapshot
@@ -1421,8 +1461,9 @@
     // 4. Crystal Payload seated directly on top of the beam (unless fallen off)
     if (!crystal.hasFallen) {
       const anchor = crystal.getLocalAnchor();
-      const floatOffset = Math.sin(crystal.floatPhase) * crystal.floatAmplitude;
-      const vibAmp = isDanger ? 2.5 : isWarning ? 1.1 : 0;
+      const floatAmp = reducedMotion ? crystal.floatAmplitude * 0.25 : crystal.floatAmplitude;
+      const floatOffset = Math.sin(crystal.floatPhase) * floatAmp;
+      const vibAmp = reducedMotion ? 0 : isDanger ? 2.5 : isWarning ? 1.1 : 0;
       const jitterX = vibAmp > 0 ? Math.sin(time * 48) * vibAmp : 0;
       const jitterY = vibAmp > 0 ? Math.cos(time * 39) * vibAmp * 0.6 : 0;
 
@@ -1449,7 +1490,10 @@
       ctx.lineTo(26, -24);
       ctx.stroke();
 
-      drawCrystalCluster(ctx, jitterX, -44 + floatOffset + jitterY, isWarning, isDanger, time, false);
+      drawCrystalCluster(ctx, jitterX, -44 + floatOffset + jitterY, isWarning, isDanger, time, false, {
+        reducedMotion,
+        particlesAllowed
+      });
       ctx.restore(); // end crystal anchor
     }
     ctx.restore(); // end rotated beam
@@ -1459,7 +1503,10 @@
       ctx.save();
       ctx.translate(crystal.fallX, crystal.fallY);
       ctx.rotate(crystal.fallAngle);
-      drawCrystalCluster(ctx, 0, -24, false, true, time, Boolean(crystal.hitFloor));
+      drawCrystalCluster(ctx, 0, -24, false, true, time, Boolean(crystal.hitFloor), {
+        reducedMotion,
+        particlesAllowed
+      });
       ctx.restore();
     }
 
@@ -1754,6 +1801,16 @@
       ctx.beginPath();
       ctx.arc(centerX, innerY + innerH * 0.48, 36 + (1 - unlockPulse) * 85, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Sanctuary threshold portal glow spilled across temple floor as gate opens
+    if (openProgress > 0.05) {
+      const floorGlow = ctx.createRadialGradient(centerX, FLOOR_Y - 2, 4, centerX, FLOOR_Y - 2, 86);
+      floorGlow.addColorStop(0, `rgba(140, 228, 255, ${0.42 * openProgress})`);
+      floorGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = floorGlow;
+      traceEllipse(ctx, centerX, FLOOR_Y - 2, 82, 14);
+      ctx.fill();
     }
 
     drawElementLabel(ctx, centerX, FLOOR_Y + 34, isUnlocked ? 'GATE UNLOCKED' : 'ANCIENT GATE');
@@ -2072,6 +2129,15 @@
     for (let i = 0; i < droplets.length; i++) {
       const d = droplets[i];
       ctx.globalAlpha = d.alpha;
+
+      // Faint trailing wake above falling droplet
+      ctx.strokeStyle = 'rgba(155, 231, 255, 0.42)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - d.radius * 2.1);
+      ctx.lineTo(d.x, d.y - d.radius * 4.2);
+      ctx.stroke();
+
       ctx.shadowColor = PALETTE.blueCore;
       ctx.shadowBlur = 8;
       ctx.fillStyle = PALETTE.blueBright;
@@ -2082,6 +2148,13 @@
       ctx.quadraticCurveTo(d.x + d.radius * 1.15, d.y, d.x, d.y + d.radius);
       ctx.quadraticCurveTo(d.x - d.radius * 1.15, d.y, d.x, d.y - d.radius * 1.8);
       ctx.closePath();
+      ctx.fill();
+
+      // Specular glint highlight inside droplet
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath();
+      ctx.arc(d.x - d.radius * 0.25, d.y - d.radius * 0.2, Math.max(1, d.radius * 0.32), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -2181,10 +2254,13 @@
   /**
    * Draws animated desert sand particles and gust bursts moving across the chamber.
    */
-  function drawSandParticles(ctx, windSnap) {
+  function drawSandParticles(ctx, windSnap, options = {}) {
     if (!windSnap || !windSnap.enabled || !windSnap.particles) {
       return;
     }
+
+    const reducedMotion = Boolean(options.reducedMotion);
+    const particlesAllowed = options.particlesAllowed !== false && !reducedMotion;
 
     ctx.save();
     const { particles, strength, direction, phase, mode } = windSnap;
@@ -2202,46 +2278,55 @@
       ctx.fillRect(20, 62, STAGE_WIDTH - 40, FLOOR_Y - 62);
     }
 
-    const streakLen = isGust ? 15 + strength * 30 : 3 + strength * 9;
     const dir = Math.abs(direction) > 0.05 ? Math.sign(direction) : 1;
 
-    // Sweeping wind streamlines during warning / gust bursts
+    // Sweeping wind streamlines during warning / gust bursts (kept subtle even under Reduced Motion for readability)
     if ((isGust || phase === 'warning') && strength > 0.25) {
-      const waveAlpha = isGust ? 0.22 + strength * 0.14 : 0.11;
+      const waveAlpha = isGust ? (isStorm ? 0.28 : 0.22) + strength * 0.14 : 0.11;
       ctx.strokeStyle = isSubterranean
         ? `rgba(140, 228, 255, ${waveAlpha})`
         : `rgba(245, 214, 130, ${waveAlpha})`;
       ctx.lineWidth = isGust ? 1.8 : 1.1;
-      const offsetShift = ((windSnap.particles[0] ? windSnap.particles[0].x : 0) % 240) * dir;
-      for (let w = 0; w < 3; w++) {
-        const yBase = 150 + w * 115;
+      const offsetShift = reducedMotion
+        ? 0
+        : ((windSnap.particles[0] ? windSnap.particles[0].x : 0) % 240) * dir;
+      const bandCount = isStorm ? 4 : 3;
+      const ySlope = isStorm && isGust ? dir * 10 : 0;
+      for (let w = 0; w < bandCount; w++) {
+        const yBase = 135 + w * 98;
         const startX = 70 + w * 110 + offsetShift * 0.25;
         ctx.beginPath();
         ctx.moveTo(startX, yBase);
-        ctx.quadraticCurveTo(startX + dir * 95, yBase - 14, startX + dir * 190, yBase + 6);
+        ctx.quadraticCurveTo(startX + dir * 95, yBase - 14 + ySlope * 0.4, startX + dir * 190, yBase + 6 + ySlope);
         ctx.stroke();
       }
     }
 
-    ctx.lineCap = 'round';
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      const alpha = Math.min(0.85, p.alpha * (0.55 + strength * 0.85));
-      if (isSubterranean) {
-        ctx.strokeStyle = isGust
-          ? `rgba(155, 231, 255, ${alpha * 0.9})`
-          : `rgba(201, 158, 103, ${alpha * 0.7})`;
-      } else {
-        ctx.strokeStyle = isGust
-          ? `rgba(245, 214, 130, ${alpha})`
-          : `rgba(232, 200, 151, ${alpha * 0.8})`;
-      }
-      ctx.lineWidth = p.size * (isGust ? 0.95 : 0.75);
+    if (particlesAllowed) {
+      const streakLen = isGust ? (isStorm ? 22 + strength * 34 : 15 + strength * 30) : 3 + strength * 9;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const alpha = Math.min(0.85, p.alpha * (0.55 + strength * 0.85));
+        if (isSubterranean) {
+          ctx.strokeStyle = isGust
+            ? `rgba(155, 231, 255, ${alpha * 0.9})`
+            : `rgba(201, 158, 103, ${alpha * 0.7})`;
+        } else {
+          ctx.strokeStyle = isGust
+            ? `rgba(245, 214, 130, ${alpha})`
+            : `rgba(232, 200, 151, ${alpha * 0.8})`;
+        }
+        ctx.lineWidth = p.size * (isGust ? 0.95 : 0.75);
 
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - dir * streakLen * p.speedFactor, p.y - strength * 2);
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(
+          p.x - dir * streakLen * p.speedFactor,
+          p.y - strength * (isStorm ? 4.2 : 2)
+        );
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -2366,28 +2451,30 @@
         ctx,
         network ? network.stages : null,
         Boolean(gate && gate.isUnlocked),
-        animTime
+        animTime,
+        particlesAllowed
       );
     }
     drawTempleErosion(ctx, windSnap);
 
     // 4. Draw Vessel A, Obelisk, optional Cistern C, Tilting Beam + Crystal, Vessel B, and Ancient Gate
-    drawWaterVessel(ctx, vesselA, animTime, tolerance);
+    const visualOpts = { reducedMotion, particlesAllowed };
+    drawWaterVessel(ctx, vesselA, animTime, tolerance, visualOpts);
     drawDripSpout(ctx, dripper, animTime);
     drawDroplets(ctx, droplets);
     drawSplashes(ctx, splashes);
 
     drawObelisk(ctx, 315, animTime);
     if (network && network.hasThirdReservoir && network.vesselC) {
-      drawWaterVessel(ctx, network.vesselC, animTime, tolerance);
+      drawWaterVessel(ctx, network.vesselC, animTime, tolerance, visualOpts);
     }
-    drawBalanceAssembly(ctx, balanceSnap, animTime);
-    drawWaterVessel(ctx, vesselB, animTime, tolerance);
+    drawBalanceAssembly(ctx, balanceSnap, animTime, visualOpts);
+    drawWaterVessel(ctx, vesselB, animTime, tolerance, visualOpts);
     drawAncientGate(ctx, 1045, gate, animTime);
 
     // 5. Draw desert wind / cavern draft & victory celebration particles across the chamber
-    if (particlesAllowed || (windSnap && windSnap.enabled)) {
-      drawSandParticles(ctx, windSnap);
+    if (windSnap && windSnap.enabled) {
+      drawSandParticles(ctx, windSnap, visualOpts);
     }
     if (particlesAllowed && state.victoryParticles && state.victoryParticles.length > 0) {
       drawVictoryParticles(ctx, state.victoryParticles);

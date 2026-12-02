@@ -1589,9 +1589,23 @@ kbd {
   }
 }
 
-.complete-card,
-.victory-card {
+@keyframes victoryCardHalo {
+  0%, 100% {
+    box-shadow: 0 0 36px rgba(245, 214, 130, 0.22), 0 24px 60px rgba(0, 0, 0, 0.88);
+  }
+  50% {
+    box-shadow: 0 0 48px rgba(56, 189, 248, 0.28), 0 24px 60px rgba(0, 0, 0, 0.88);
+  }
+}
+
+.complete-card {
   animation: victoryModalRise 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.victory-card {
+  animation:
+    victoryModalRise 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    victoryCardHalo 3.2s ease-in-out 0.42s infinite;
 }
 
 /* ==========================================================================
