@@ -547,6 +547,7 @@
       this.auxSealed = false;
       this.stages = null;
       this.currentStageIndex = 0;
+      this.crystalTrialElapsed = 0;
       this.droplets = [];
       this.splashes = [];
       this.isCompleted = false;
@@ -656,7 +657,7 @@
       if (this.gate.isUnlocked) {
         return this.siphon.isOpen;
       }
-      if (this.hasThirdReservoir && this.stages && !this.stages[0].completed && open) {
+      if (this.hasThirdReservoir && !this.auxSealed && open) {
         return false;
       }
       return this.siphon.setOpen(open);
@@ -666,7 +667,7 @@
       if (this.gate.isUnlocked) {
         return this.siphon.isOpen;
       }
-      if (this.hasThirdReservoir && this.stages && !this.stages[0].completed && !this.siphon.isOpen) {
+      if (this.hasThirdReservoir && !this.auxSealed && !this.siphon.isOpen) {
         return false;
       }
       return this.siphon.toggleOpen();
@@ -708,6 +709,7 @@
       this.hasThirdReservoir = Boolean(chamber.hasThirdReservoir && chamber.vesselC);
       this.auxSealed = false;
       this.currentStageIndex = 0;
+      this.crystalTrialElapsed = 0;
 
       if (this.hasThirdReservoir) {
         this.vesselC.configure({
@@ -762,9 +764,9 @@
      * Advances dripping, droplet physics, splashes, siphon flow, matching check, and gate opening.
      * Prevents any water level changes while paused.
      */
-    update(dt, isPaused) {
+    update(dt, isPaused, stageContext = {}) {
       if (isPaused || dt <= 0) {
-        return { splashed: false, waterChanged: false, unlockedNow: false, match: this.evaluateMatch() };
+        return { splashed: false, waterChanged: false, unlockedNow: false, auxSealedNow: false, stageCompletedNow: null, match: this.evaluateMatch() };
       }
 
       this.vesselA.surfaceAgitation = Math.max(0, this.vesselA.surfaceAgitation - dt * 1.4);
@@ -816,6 +818,7 @@
 
       // Transfer water through optional 3rd reservoir conduit (C <-> B) when active
       let stageCompletedNow = null;
+      let auxSealedNow = false;
       if (this.hasThirdReservoir) {
         const auxTransferred = this.auxConduit.updateFlow(
           dt,
@@ -827,9 +830,34 @@
 
         if (this.stages && !this.gate.isUnlocked) {
           const tol = this.tolerance;
+          const isCrystalStable = stageContext.isCrystalStable !== false;
+
           if (this.currentStageIndex === 0 && !this.stages[0].completed) {
             const s1 = this.stages[0];
-            if (
+            if (s1.type === 'water_align') {
+              // Step 1a: Seal Cistern C once it equalizes with B
+              if (
+                !this.auxSealed &&
+                Math.abs(this.vesselC.waterLevel - (s1.targetC ?? 0.55)) <= tol
+              ) {
+                this.auxSealed = true;
+                this.auxConduit.setOpen(false);
+                this.auxConduit.flowRate = 0;
+                auxSealedNow = true;
+              }
+              // Step 1b: Complete Stage 1 once A & B also align at 55%
+              if (
+                this.auxSealed &&
+                Math.abs(this.vesselA.waterLevel - (s1.targetA ?? 0.55)) <= tol &&
+                Math.abs(this.vesselB.waterLevel - (s1.targetB ?? 0.55)) <= tol
+              ) {
+                s1.completed = true;
+                this.setDripActive(false);
+                this.siphon.flowRate = 0;
+                this.currentStageIndex = 1;
+                stageCompletedNow = { ...s1 };
+              }
+            } else if (
               Math.abs(this.vesselB.waterLevel - (s1.targetB ?? 0.45)) <= tol &&
               Math.abs(this.vesselC.waterLevel - (s1.targetC ?? 0.45)) <= tol
             ) {
@@ -842,7 +870,16 @@
             }
           } else if (this.currentStageIndex === 1 && !this.stages[1].completed) {
             const s2 = this.stages[1];
-            if (
+            if (s2.type === 'crystal_trial') {
+              if (isCrystalStable) {
+                this.crystalTrialElapsed += dt;
+              }
+              if (this.crystalTrialElapsed >= (s2.duration ?? 4.0)) {
+                s2.completed = true;
+                this.currentStageIndex = 2;
+                stageCompletedNow = { ...s2 };
+              }
+            } else if (
               Math.abs(this.vesselA.waterLevel - (s2.targetA ?? 0.55)) <= tol &&
               Math.abs(this.vesselB.waterLevel - (s2.targetB ?? 0.55)) <= tol
             ) {
@@ -852,11 +889,12 @@
             }
           } else if (this.currentStageIndex === 2 && !this.stages[2].completed) {
             const s3 = this.stages[2];
-            if (
+            const watersOk =
               Math.abs(this.vesselA.waterLevel - this.vesselA.targetLevel) <= tol &&
               Math.abs(this.vesselB.waterLevel - this.vesselB.targetLevel) <= tol &&
-              Math.abs(this.vesselC.waterLevel - this.vesselC.targetLevel) <= tol
-            ) {
+              Math.abs(this.vesselC.waterLevel - this.vesselC.targetLevel) <= tol;
+            const stabilityOk = s3.requireCrystalStable ? isCrystalStable : true;
+            if (watersOk && stabilityOk) {
               s3.completed = true;
               stageCompletedNow = { ...s3 };
             }
@@ -883,6 +921,7 @@
         splashed,
         waterChanged,
         unlockedNow,
+        auxSealedNow,
         stageCompletedNow,
         match: this.evaluateMatch()
       };
@@ -893,6 +932,7 @@
      */
     getSnapshot() {
       const match = this.evaluateMatch();
+      const s2 = this.stages && this.stages[1] ? this.stages[1] : null;
       return {
         vesselA: this.vesselA,
         vesselB: this.vesselB,
@@ -907,6 +947,8 @@
         auxSealed: this.auxSealed,
         stages: this.stages ? this.stages.map((s) => ({ ...s })) : null,
         currentStageIndex: this.currentStageIndex,
+        crystalTrialElapsed: this.crystalTrialElapsed,
+        crystalTrialDuration: s2 && s2.duration ? s2.duration : 0,
         isDripActive: this.dripper.isActive,
         isSiphonOpen: this.siphon.isOpen,
         isAuxOpen: this.hasThirdReservoir ? this.auxConduit.isOpen : false,

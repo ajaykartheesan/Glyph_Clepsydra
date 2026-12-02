@@ -8,6 +8,7 @@
 
 const SETTINGS_STORAGE_KEY = 'glyph_clepsydra_settings_v1';
 const UNLOCKED_STORAGE_KEY = 'glyph_clepsydra_unlocked_v1';
+const PROGRESS_STORAGE_KEY = 'glyph_clepsydra_progress_v1';
 
 const DEFAULT_LEVEL_1 = {
   id: 1,
@@ -94,13 +95,74 @@ const DEFAULT_LEVEL_3 = {
   introMessage: 'Welcome to the Forgotten Chamber. Balance Cistern C & Vessel B (T), then sync A & B (G/F) before charging Vessel A to 75%!'
 };
 
-// Chamber catalog using standalone Level 1-3 modules plus preview configs for Levels 4-5
+// Full 5-Chamber catalog backed by standalone Level 1-5 modules
+const DEFAULT_LEVEL_4 = {
+  id: 4,
+  name: 'Storm of Sands',
+  difficulty: 'Hard',
+  environment: 'Dangerous ancient sandstone temple exposed to desert storms',
+  theme: 'storm',
+  timer: '03:45',
+  durationSeconds: 225,
+  leftWater: 0.15,
+  rightWater: 0.50,
+  targetLeft: 0.75,
+  targetRight: 0.45,
+  tolerance: 0.025,
+  siphonOpen: false,
+  dripRate: 6.0,
+  dropInterval: 0.34,
+  siphonSpeed: 11.5,
+  crystalPos: -0.22,
+  beamMaxDeg: 15,
+  gate: { x: 1045, openSpeed: 0.9 },
+  wind: { enabled: true, mode: 'storm', particleCount: 78, baseStrength: 0.38, gustStrength: 0.94, gustPeriod: 9.2, warningLeadTime: 2.0, gustDuration: 3.5, directionPeriod: 12.0, crystalPushGain: 0.48, beamTorqueGain: 0.26 },
+  objective: 'Master storm winds, drain Vessel B via Siphon toward 45%, then charge Vessel A to 75%.',
+  shortObjective: 'Match A 75% & B 45% • Survive Sandstorm',
+  introMessage: 'Welcome to Storm of Sands! Fierce storm gusts shake the beam—route Vessel B excess with Siphon, seal at 45%, and charge Vessel A to 75%.'
+};
+
+const DEFAULT_LEVEL_5 = {
+  id: 5,
+  name: 'Final Obelisk',
+  difficulty: 'Expert',
+  environment: 'Ancient obelisk sanctum exposed to severe atmospheric forces',
+  theme: 'obelisk',
+  timer: '04:15',
+  durationSeconds: 255,
+  hasThirdReservoir: true,
+  leftWater: 0.10,
+  rightWater: 0.40,
+  targetLeft: 0.80,
+  targetRight: 0.60,
+  tolerance: 0.03,
+  siphonOpen: false,
+  dripRate: 6.0,
+  dropInterval: 0.34,
+  siphonSpeed: 11.5,
+  auxSpeed: 11.5,
+  vesselC: { waterLevel: 0.70, targetLevel: 0.55 },
+  crystalPos: 0.25,
+  beamMaxDeg: 15,
+  gate: { x: 1045, openSpeed: 0.9 },
+  wind: { enabled: true, mode: 'obelisk', particleCount: 74, baseStrength: 0.36, gustStrength: 0.95, gustPeriod: 9.0, warningLeadTime: 2.0, gustDuration: 3.6, directionPeriod: 11.5, crystalPushGain: 0.48, beamTorqueGain: 0.26 },
+  stageMultipliers: [0.68, 1.25, 1.15],
+  stages: [
+    { id: 'water_align', name: 'Water Alignment', shortLabel: 'Align C & Sync A/B (55%)', targetA: 0.55, targetB: 0.55, targetC: 0.55 },
+    { id: 'crystal_trial', name: 'Crystal Stability Trial', shortLabel: 'Hold Crystal Steady (4.0s)', trialDuration: 4.0, targetC: 0.55 },
+    { id: 'final_obelisk', name: 'Final Obelisk Activation', shortLabel: 'Sync A/B 60%, Seal & Charge A 80%', targetA: 0.80, targetB: 0.60, targetC: 0.55 }
+  ],
+  objective: 'Conquer all three Obelisk trials: align the three-reservoir network, endure the crystal wind trial, and unlock the Final Obelisk.',
+  shortObjective: 'Stage 1/3: Align C & Sync A/B (55%)',
+  introMessage: 'Final Obelisk! Stage 1: Equalize C into B (T at 55%), then Siphon & Drip A+B to 55%. Stage 2: Hold crystal steady 4.0s. Stage 3: Final sync 80%/60%!'
+};
+
 const CHAMBERS = [
   (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_1) || DEFAULT_LEVEL_1,
   (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_2) || DEFAULT_LEVEL_2,
   (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_3) || DEFAULT_LEVEL_3,
-  { id: 4, name: 'Gale of the Sunken Spire', difficulty: 'Master', timer: '03:45', durationSeconds: 225, leftWater: 0.20, rightWater: 0.20, targetLeft: 0.70, targetRight: 0.40, tolerance: 0.03, siphonOpen: true, dripRate: 4.8, dropInterval: 0.40, siphonSpeed: 9.5, crystalPos: -0.25, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.38, gustStrength: 0.94, gustPeriod: 9.5, warningLeadTime: 2.0, gustDuration: 3.6, directionPeriod: 12.0, crystalPushGain: 0.48, beamTorqueGain: 0.26 } },
-  { id: 5, name: 'Heart of the Clepsydra', difficulty: 'Grandmaster', timer: '04:00', durationSeconds: 240, leftWater: 0.10, rightWater: 0.40, targetLeft: 0.75, targetRight: 0.55, tolerance: 0.025, siphonOpen: false, dripRate: 6.0, dropInterval: 0.34, siphonSpeed: 11.0, crystalPos: 0.30, beamMaxDeg: 15, gate: { x: 1045, openSpeed: 0.9 }, wind: { enabled: true, baseStrength: 0.42, gustStrength: 0.96, gustPeriod: 9.0, warningLeadTime: 2.0, gustDuration: 3.8, directionPeriod: 11.0, crystalPushGain: 0.50, beamTorqueGain: 0.28 } }
+  (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_4) || DEFAULT_LEVEL_4,
+  (typeof window !== 'undefined' && window.TempleLevels && window.TempleLevels.LEVEL_5) || DEFAULT_LEVEL_5
 ];
 
 const DEFAULT_SETTINGS = {
@@ -201,6 +263,7 @@ const dripToggleBtn = document.getElementById('btn-drip-toggle');
 const siphonToggleBtn = document.getElementById('btn-siphon-toggle');
 const auxValveToggleBtn = document.getElementById('btn-aux-valve-toggle');
 const dripStatusPill = document.getElementById('hud-drip-pill');
+const menuProgressLine = document.getElementById('menu-progress-line');
 const levelCompleteOverlay = document.getElementById('level-complete-overlay');
 const completeSummary = document.getElementById('complete-summary');
 const completeTimeInfo = document.getElementById('complete-time-info');
@@ -209,6 +272,12 @@ const completeScoreBalance = document.getElementById('complete-score-balance');
 const completeScoreTime = document.getElementById('complete-score-time');
 const completeScoreTotal = document.getElementById('complete-score-total');
 const nextChamberBtn = document.getElementById('btn-next-chamber');
+const finalVictoryOverlay = document.getElementById('final-victory-overlay');
+const victorySummary = document.getElementById('victory-summary');
+const victoryTimeInfo = document.getElementById('victory-time-info');
+const victoryLevelScore = document.getElementById('victory-level-score');
+const victoryTotalScore = document.getElementById('victory-total-score');
+const victoryReplayBtn = document.getElementById('btn-victory-replay5');
 const crystalFailOverlay = document.getElementById('crystal-fail-overlay');
 const failKicker = document.getElementById('fail-kicker');
 const failTitle = document.getElementById('fail-title');
@@ -250,10 +319,14 @@ const gameState = {
   elapsedTime: 0,
   level: 1,
   levelName: 'Awakening',
+  levelTheme: 'surface',
   objectiveText: 'Match A 50% & B 50% • Balance Crystal',
   levelProgress: 0,
   maxLevels: 5,
   unlockedLevels: [1],
+  completedLevels: [],
+  bestScores: {},
+  bestTotalScore: 0,
   score: 0,
   levelDurationSeconds: 150,
   remainingSeconds: 150,
@@ -400,23 +473,50 @@ function formatTimerSeconds(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function loadUnlockedLevels() {
+function loadProgress() {
+  const cleanList = (arr) =>
+    [...new Set((Array.isArray(arr) ? arr : []).map(Number).filter((n) => n >= 1 && n <= gameState.maxLevels))].sort(
+      (a, b) => a - b
+    );
   try {
-    const raw = window.localStorage.getItem(UNLOCKED_STORAGE_KEY);
-    if (!raw) return [1];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return [1];
-    const clean = [...new Set(parsed.map(Number).filter((n) => n >= 1 && n <= gameState.maxLevels))];
-    if (!clean.includes(1)) clean.unshift(1);
-    return clean;
+    const rawProgress = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (rawProgress) {
+      const parsed = JSON.parse(rawProgress);
+      const unlocked = cleanList(parsed && parsed.unlockedLevels);
+      if (!unlocked.includes(1)) unlocked.unshift(1);
+      const completed = cleanList(parsed && parsed.completedLevels);
+      const bestScores = parsed && typeof parsed.bestScores === 'object' && parsed.bestScores ? parsed.bestScores : {};
+      const bestTotalScore = Math.max(0, Number(parsed && parsed.bestTotalScore) || 0);
+      return { unlockedLevels: unlocked, completedLevels: completed, bestScores, bestTotalScore };
+    }
+    const rawUnlocked = window.localStorage.getItem(UNLOCKED_STORAGE_KEY);
+    if (rawUnlocked) {
+      const unlocked = cleanList(JSON.parse(rawUnlocked));
+      if (!unlocked.includes(1)) unlocked.unshift(1);
+      return { unlockedLevels: unlocked, completedLevels: [], bestScores: {}, bestTotalScore: 0 };
+    }
   } catch (err) {
-    return [1];
+    // Ignore restricted storage environments
   }
+  return { unlockedLevels: [1], completedLevels: [], bestScores: {}, bestTotalScore: 0 };
 }
 
-function saveUnlockedLevels() {
+function loadUnlockedLevels() {
+  return loadProgress().unlockedLevels;
+}
+
+function saveProgress() {
   try {
     window.localStorage.setItem(UNLOCKED_STORAGE_KEY, JSON.stringify(gameState.unlockedLevels));
+    window.localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        unlockedLevels: gameState.unlockedLevels,
+        completedLevels: gameState.completedLevels,
+        bestScores: gameState.bestScores,
+        bestTotalScore: gameState.bestTotalScore
+      })
+    );
   } catch (err) {
     // Ignore restricted storage environments
   }
@@ -424,6 +524,10 @@ function saveUnlockedLevels() {
 
 function isLevelUnlocked(levelNumber) {
   return gameState.unlockedLevels.includes(Number(levelNumber));
+}
+
+function isLevelCompleted(levelNumber) {
+  return gameState.completedLevels.includes(Number(levelNumber));
 }
 
 function unlockChamber(levelNumber) {
@@ -434,10 +538,38 @@ function unlockChamber(levelNumber) {
   const newlyUnlocked = !gameState.unlockedLevels.includes(num);
   if (newlyUnlocked) {
     gameState.unlockedLevels.push(num);
-    saveUnlockedLevels();
+    gameState.unlockedLevels.sort((a, b) => a - b);
+    saveProgress();
   }
   syncLevelSelectUI();
   return newlyUnlocked;
+}
+
+function markLevelCompleted(levelNumber, levelScore = 0) {
+  const num = Number(levelNumber);
+  if (num < 1 || num > gameState.maxLevels) {
+    return;
+  }
+  if (!gameState.completedLevels.includes(num)) {
+    gameState.completedLevels.push(num);
+    gameState.completedLevels.sort((a, b) => a - b);
+  }
+  const prevBest = Number(gameState.bestScores[num]) || 0;
+  if (levelScore > prevBest) {
+    gameState.bestScores[num] = Math.round(levelScore);
+  }
+  saveProgress();
+  syncLevelSelectUI();
+}
+
+function syncMenuProgressUI() {
+  if (!menuProgressLine) {
+    return;
+  }
+  const doneCount = gameState.completedLevels.length;
+  const unlockedCount = gameState.unlockedLevels.length;
+  const bestSuffix = gameState.bestTotalScore > 0 ? ` • Best Run: ${gameState.bestTotalScore} pts` : '';
+  menuProgressLine.textContent = `Chambers Cleared: ${doneCount}/${gameState.maxLevels} • Unlocked: ${unlockedCount}/${gameState.maxLevels}${bestSuffix}`;
 }
 
 function syncLevelSelectUI() {
@@ -445,14 +577,17 @@ function syncLevelSelectUI() {
   cards.forEach((card) => {
     const cardLevel = Number(card.getAttribute('data-level'));
     const unlocked = isLevelUnlocked(cardLevel);
+    const completed = isLevelCompleted(cardLevel);
     card.classList.toggle('is-selected', cardLevel === gameState.level);
     card.classList.toggle('is-locked', !unlocked);
+    card.classList.toggle('is-completed', completed);
     card.setAttribute('aria-disabled', String(!unlocked));
     const badge = card.querySelector ? card.querySelector('.level-badge') : null;
     if (badge) {
-      badge.textContent = unlocked ? (cardLevel === 1 ? 'UNLOCKED' : 'READY') : 'LOCKED';
+      badge.textContent = completed ? 'COMPLETED ✓' : unlocked ? (cardLevel === 1 ? 'UNLOCKED' : 'READY') : 'LOCKED';
     }
   });
+  syncMenuProgressUI();
 }
 
 function setGuideVisible(visible) {
@@ -515,6 +650,7 @@ function loadLevel(levelNumber, options = {}) {
   const chamber = CHAMBERS.find((c) => c.id === levelNumber) || CHAMBERS[0];
   gameState.level = chamber.id;
   gameState.levelName = chamber.name;
+  gameState.levelTheme = chamber.theme || 'surface';
   const tLeftPct = Math.round((chamber.targetLeft ?? 0.5) * 100);
   const tRightPct = Math.round((chamber.targetRight ?? 0.5) * 100);
   gameState.objectiveText = chamber.shortObjective || `Match A ${tLeftPct}% & B ${tRightPct}% • Balance Crystal`;
@@ -593,6 +729,7 @@ function loadLevel(levelNumber, options = {}) {
   }
 
   showLevelCompleteModal(false);
+  showFinalVictoryModal(false);
   showCrystalFailModal(false);
 
   if (options.unpause !== false) {
@@ -646,12 +783,23 @@ function computeLevelProgress() {
     }
 
     let partial = 0;
-    if (snap.currentStageIndex === 0) {
-      const targetC = snap.stages[0].targetC ?? 0.45;
+    const activeStage = snap.stages[snap.currentStageIndex];
+    if (activeStage && activeStage.id === 'crystal_trial') {
+      const dur = Math.max(0.1, snap.crystalTrialDuration || activeStage.trialDuration || 4.0);
+      partial = Math.max(0, Math.min(1, (snap.crystalTrialElapsed || 0) / dur));
+    } else if (snap.currentStageIndex === 0) {
+      const targetC = activeStage.targetC ?? 0.45;
       const diffC = Math.abs(snap.cRatio - targetC);
-      partial = Math.max(0, Math.min(1, 1 - Math.max(0, diffC - tol) / 0.2));
+      const cPart = Math.max(0, Math.min(1, 1 - Math.max(0, diffC - tol) / 0.2));
+      if (activeStage.targetA != null) {
+        const diffA = Math.abs(snap.leftRatio - activeStage.targetA);
+        const aPart = Math.max(0, Math.min(1, 1 - Math.max(0, diffA - tol) / 0.45));
+        partial = cPart * 0.5 + aPart * 0.5;
+      } else {
+        partial = cPart;
+      }
     } else if (snap.currentStageIndex === 1) {
-      const targetA = snap.stages[1].targetA ?? 0.55;
+      const targetA = activeStage.targetA ?? 0.55;
       const diffA = Math.abs(snap.leftRatio - targetA);
       partial = Math.max(0, Math.min(1, 1 - Math.max(0, diffA - tol) / 0.4));
     } else {
@@ -745,9 +893,14 @@ function syncHudDisplay() {
     const cSnap = gameState.clepsydra ? gameState.clepsydra.getSnapshot() : null;
     if (cSnap && cSnap.hasThirdReservoir && cSnap.stages) {
       const activeStage = cSnap.stages[cSnap.currentStageIndex] || cSnap.stages[cSnap.stages.length - 1];
-      hudElements.objectiveText.textContent = cSnap.isGateUnlocked
-        ? 'All 3 Stages Done — Gate Unlocked!'
-        : `Stage ${cSnap.currentStageIndex + 1}/${cSnap.stages.length}: ${activeStage.shortLabel}`;
+      if (cSnap.isGateUnlocked) {
+        hudElements.objectiveText.textContent = 'All 3 Stages Done — Gate Unlocked!';
+      } else if (activeStage.id === 'crystal_trial') {
+        const remTrial = Math.max(0, (cSnap.crystalTrialDuration || 4.0) - (cSnap.crystalTrialElapsed || 0));
+        hudElements.objectiveText.textContent = `Stage 2/3: Hold Crystal Steady (${remTrial.toFixed(1)}s)`;
+      } else {
+        hudElements.objectiveText.textContent = `Stage ${cSnap.currentStageIndex + 1}/${cSnap.stages.length}: ${activeStage.shortLabel}`;
+      }
     } else {
       hudElements.objectiveText.textContent = gameState.objectiveText;
     }
@@ -1083,6 +1236,61 @@ function showCrystalFailModal(visible) {
 }
 
 /**
+ * Shows or hides the Grand Victory modal upon completing Level 5 (Final Obelisk).
+ */
+function showFinalVictoryModal(visible, breakdown = null) {
+  if (!finalVictoryOverlay) {
+    return;
+  }
+
+  finalVictoryOverlay.hidden = !visible;
+  if (!visible) {
+    return;
+  }
+
+  if (gameState.stateManager) {
+    gameState.stateManager.transitionTo(window.GameStateManager.GAME_STATES.LEVEL_COMPLETED);
+  }
+
+  const snap = gameState.clepsydra ? gameState.clepsydra.getSnapshot() : null;
+  if (victorySummary && snap) {
+    const cSuffix = snap.hasThirdReservoir ? ` • Cistern C: ${snap.cPercent}% (Target ${snap.targetCPercent}%)` : '';
+    victorySummary.textContent =
+      `You have mastered all five chambers of the ancient temple! Vessel A: ${snap.leftPercent}% (${snap.targetLeftPercent}%) • Vessel B: ${snap.rightPercent}% (${snap.targetRightPercent}%)${cSuffix}.`;
+  }
+
+  if (victoryTimeInfo) {
+    const elapsedSec = Math.max(0, Math.round(gameState.levelDurationSeconds - gameState.remainingSeconds));
+    victoryTimeInfo.textContent =
+      `Final Obelisk Time: ${formatTimerSeconds(elapsedSec)} • Remaining: ${formatTimerSeconds(gameState.remainingSeconds)}`;
+  }
+
+  if (victoryLevelScore && breakdown) {
+    victoryLevelScore.textContent = `+${breakdown.levelTotal} pts`;
+  }
+  if (victoryTotalScore) {
+    const totalPts = breakdown ? breakdown.totalScore : gameState.score;
+    victoryTotalScore.textContent = `${totalPts} pts`;
+  }
+
+  for (let i = 1; i <= gameState.maxLevels; i++) {
+    const chip = document.getElementById(`victory-lvl-${i}`);
+    if (chip) {
+      const done = isLevelCompleted(i) || i === 5;
+      chip.classList.toggle('is-incomplete', !done);
+    }
+  }
+
+  if (window.TempleAudio && typeof window.TempleAudio.playVictoryFanfare === 'function') {
+    window.TempleAudio.playVictoryFanfare();
+  }
+
+  if (victoryReplayBtn) {
+    victoryReplayBtn.focus({ preventScroll: true });
+  }
+}
+
+/**
  * Shows or hides the Level Completed overlay after the Ancient Gate unlocks.
  */
 function showLevelCompleteModal(visible) {
@@ -1094,7 +1302,6 @@ function showLevelCompleteModal(visible) {
     gameState.stateManager.transitionTo(window.GameStateManager.GAME_STATES.LEVEL_COMPLETED);
   }
 
-  levelCompleteOverlay.hidden = !visible;
   if (visible && gameState.clepsydra) {
     let breakdown = {
       objectivePoints: 100,
@@ -1112,6 +1319,18 @@ function showLevelCompleteModal(visible) {
       gameState.score = breakdown.totalScore;
       syncHudDisplay();
     }
+
+    gameState.bestTotalScore = Math.max(gameState.bestTotalScore, breakdown.totalScore);
+    markLevelCompleted(gameState.level, breakdown.levelTotal);
+
+    if (gameState.level >= gameState.maxLevels && finalVictoryOverlay) {
+      levelCompleteOverlay.hidden = true;
+      showGameplayNotification('All 5 chambers mastered — Final Obelisk Awakened!', 'success', '☀', 4.0);
+      showFinalVictoryModal(true, breakdown);
+      return;
+    }
+
+    levelCompleteOverlay.hidden = false;
 
     if (completeScoreObjective) {
       completeScoreObjective.textContent = `+${breakdown.objectivePoints}`;
@@ -1144,6 +1363,8 @@ function showLevelCompleteModal(visible) {
       if (btnText) btnText.textContent = nextLabel;
       nextChamberBtn.focus({ preventScroll: true });
     }
+  } else {
+    levelCompleteOverlay.hidden = true;
   }
 }
 
@@ -1158,13 +1379,9 @@ function triggerLevelWin() {
     return false;
   }
 
-  // Unlock next chamber upon completion (1 -> 2, 2 -> 3, 3 -> 4)
-  if (gameState.level === 1) {
-    unlockChamber(2);
-  } else if (gameState.level === 2) {
-    unlockChamber(3);
-  } else if (gameState.level === 3) {
-    unlockChamber(4);
+  // Unlock next chamber upon completion (1 -> 2 -> 3 -> 4 -> 5)
+  if (gameState.level < gameState.maxLevels) {
+    unlockChamber(gameState.level + 1);
   }
 
   if (gameState.scoreManager) {
@@ -1278,11 +1495,10 @@ function toggleSiphonValve() {
 
   if (
     gameState.clepsydra.hasThirdReservoir &&
-    gameState.clepsydra.stages &&
-    !gameState.clepsydra.stages[0].completed
+    !gameState.clepsydra.auxSealed
   ) {
-    gameState.interactionBanner = 'Stage 1 Active — Open Valve C (T or click Cistern C) to equalize B & C first';
-    showGameplayNotification('Complete Stage 1 (Valve C: T) before opening Main Siphon', 'warning', '⚗', 2.4);
+    gameState.interactionBanner = 'Open Valve C (T or click Cistern C) to equalize & seal C before opening Main Siphon';
+    showGameplayNotification('Equalize & seal Cistern C (Valve C: T) before opening Main Siphon', 'warning', '⚗', 2.4);
     if (window.TempleAudio) window.TempleAudio.playChime('back');
     return;
   }
@@ -1307,7 +1523,8 @@ function toggleAuxValve() {
     return;
   }
   if (gameState.clepsydra.auxSealed) {
-    gameState.interactionBanner = 'Cistern C sealed at 45% — Proceed to Vessel A & B';
+    const cTargetPct = Math.round(((gameState.clepsydra.vesselC && gameState.clepsydra.vesselC.targetLevel) || 0.45) * 100);
+    gameState.interactionBanner = `Cistern C sealed at ${cTargetPct}% — Proceed to Vessel A & B`;
     if (window.TempleAudio) window.TempleAudio.playChime('select');
     return;
   }
@@ -1345,13 +1562,30 @@ function goToNextChamber() {
 
 function maybeShowLevelIntro(levelNumber) {
   if (
-    (levelNumber === 1 || levelNumber === 2 || levelNumber === 3) &&
+    levelNumber >= 1 &&
+    levelNumber <= gameState.maxLevels &&
     gameState.hasShownIntroForLevel !== levelNumber &&
     !gameState.isPaused &&
     (!gameState.stateManager || !gameState.stateManager.isOutcomeLocked())
   ) {
     gameState.hasShownIntroForLevel = levelNumber;
     setGuideVisible(true);
+  }
+}
+
+/**
+ * Starts a fresh full 5-chamber run from Chamber 01, resetting campaign score.
+ */
+function replayEntireGame() {
+  loadLevel(1, {
+    enterPlaying: true,
+    resetScore: true,
+    resetIntro: true,
+    banner: 'New Expedition Started — Awakening (Chamber 01)'
+  });
+  showScreen('gameplay');
+  if (window.TempleAudio) {
+    window.TempleAudio.playChime('confirm');
   }
 }
 
@@ -1590,6 +1824,7 @@ function showScreen(targetKey) {
       gameState.stateManager.resetOutcome();
     }
     showLevelCompleteModal(false);
+    showFinalVictoryModal(false);
     showCrystalFailModal(false);
     setPaused(false);
   }
@@ -1609,7 +1844,10 @@ function showScreen(targetKey) {
     } else if (targetKey === 'gameplay') {
       if (gameState.isPaused) {
         gameState.stateManager.transitionTo(STATES.PAUSED);
-      } else if (levelCompleteOverlay && !levelCompleteOverlay.hidden) {
+      } else if (
+        (levelCompleteOverlay && !levelCompleteOverlay.hidden) ||
+        (finalVictoryOverlay && !finalVictoryOverlay.hidden)
+      ) {
         gameState.stateManager.transitionTo(STATES.LEVEL_COMPLETED);
       } else if (crystalFailOverlay && !crystalFailOverlay.hidden) {
         gameState.stateManager.transitionTo(STATES.GAME_OVER);
@@ -1642,6 +1880,14 @@ function showScreen(targetKey) {
   }
 }
 
+function isOutcomeOverlayOpen() {
+  return Boolean(
+    (levelCompleteOverlay && !levelCompleteOverlay.hidden) ||
+      (finalVictoryOverlay && !finalVictoryOverlay.hidden) ||
+      (crystalFailOverlay && !crystalFailOverlay.hidden)
+  );
+}
+
 /**
  * Handles Escape key behavior depending on active screen and pause/modal state.
  */
@@ -1653,7 +1899,7 @@ function handleEscapeAction() {
   }
 
   if (gameState.activeScreen === 'gameplay') {
-    if ((levelCompleteOverlay && !levelCompleteOverlay.hidden) || (crystalFailOverlay && !crystalFailOverlay.hidden)) {
+    if (isOutcomeOverlayOpen()) {
       return;
     }
     if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
@@ -1692,11 +1938,7 @@ function bindEventListeners() {
         showScreen('gameplay');
         break;
       case 'toggle-pause':
-        if (
-          gameState.activeScreen === 'gameplay' &&
-          (!levelCompleteOverlay || levelCompleteOverlay.hidden) &&
-          (!crystalFailOverlay || crystalFailOverlay.hidden)
-        ) {
+        if (gameState.activeScreen === 'gameplay' && !isOutcomeOverlayOpen()) {
           if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
           setPaused(!gameState.isPaused);
         }
@@ -1739,6 +1981,9 @@ function bindEventListeners() {
         if (gameState.activeScreen === 'gameplay') {
           restartChamber();
         }
+        break;
+      case 'replay-game':
+        replayEntireGame();
         break;
       case 'level-select':
         if (window.TempleAudio) window.TempleAudio.playChime('click');
@@ -1945,11 +2190,25 @@ function update(deltaTime) {
 
   // Advance water-drip, siphon, matching check, and gate opening only during active gameplay
   if (gameState.activeScreen === 'gameplay' && gameState.clepsydra && !gameState.isFailed) {
-    const simResult = gameState.clepsydra.update(safeDelta, gameState.isPaused);
+    const prevTrialTenths = Math.floor((gameState.clepsydra.crystalTrialElapsed || 0) * 10);
+    const balSnapPrev = gameState.balance ? gameState.balance.getSnapshot() : null;
+    const isCrystalStable = balSnapPrev
+      ? !balSnapPrev.hasFallen && balSnapPrev.stability.level !== 'critical'
+      : true;
+    const simResult = gameState.clepsydra.update(safeDelta, gameState.isPaused, {
+      isCrystalStable
+    });
+    const nextTrialTenths = Math.floor((gameState.clepsydra.crystalTrialElapsed || 0) * 10);
     const matchStatus = simResult.match ? simResult.match.status : '';
     const matchChanged = matchStatus !== gameState.lastMatchStatus;
 
-    if (simResult.waterChanged || matchChanged || simResult.unlockedNow) {
+    if (
+      simResult.waterChanged ||
+      matchChanged ||
+      simResult.unlockedNow ||
+      simResult.auxSealedNow ||
+      nextTrialTenths !== prevTrialTenths
+    ) {
       const snap = gameState.clepsydra.getSnapshot();
       gameState.vessels.left = snap.leftRatio;
       gameState.vessels.right = snap.rightRatio;
@@ -1957,6 +2216,25 @@ function update(deltaTime) {
     }
     if (simResult.splashed && window.TempleAudio) {
       window.TempleAudio.playChime('droplet');
+    }
+
+    if (simResult.auxSealedNow) {
+      const cTargetPct = Math.round(
+        ((gameState.clepsydra.vesselC && gameState.clepsydra.vesselC.targetLevel) || 0.55) * 100
+      );
+      syncDripUI();
+      syncAuxValveUI();
+      syncSiphonUI();
+      syncHudDisplay();
+      showGameplayNotification(
+        `Cistern C sealed at ${cTargetPct}% — Open Siphon (G) & Drip (F)!`,
+        'success',
+        '⚗',
+        2.6
+      );
+      if (window.TempleAudio) {
+        window.TempleAudio.playChime('confirm');
+      }
     }
 
     if (matchStatus && matchChanged && !simResult.unlockedNow && !gateUnlocked) {
@@ -1982,6 +2260,7 @@ function update(deltaTime) {
         const mult = curChamber.stageMultipliers[gameState.clepsydra.currentStageIndex] ?? 1;
         gameState.wind.setStageMultiplier(mult);
       }
+      syncDripUI();
       syncAuxValveUI();
       syncSiphonUI();
       syncHudDisplay();
@@ -2133,6 +2412,38 @@ function update(deltaTime) {
             isGateUnlocked: gateUnlocked,
             isFailed: gameState.isFailed
           });
+        } else if (gameState.level === 4 && window.TempleLevels.getLevel4ContextualHint) {
+          nextHint = window.TempleLevels.getLevel4ContextualHint({
+            idleSeconds: gameState.idleDripSeconds,
+            hasUsedDrip: gameState.hasUsedDrip,
+            isSiphonOpen: cSnap ? cSnap.isSiphonOpen : false,
+            leftRatio: cSnap ? cSnap.leftRatio : 0.15,
+            rightRatio: cSnap ? cSnap.rightRatio : 0.50,
+            targetRight: cSnap && cSnap.vesselB ? cSnap.vesselB.targetLevel : 0.45,
+            matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
+            stabilityLevel: balResult.stability.level,
+            windPhase: wSnap ? wSnap.phase : 'breeze',
+            windDirection: wSnap ? wSnap.direction : 1,
+            isGateUnlocked: gateUnlocked,
+            isFailed: gameState.isFailed
+          });
+        } else if (gameState.level === 5 && window.TempleLevels.getLevel5ContextualHint) {
+          nextHint = window.TempleLevels.getLevel5ContextualHint({
+            currentStageIndex: cSnap ? cSnap.currentStageIndex : 0,
+            auxSealed: cSnap ? cSnap.auxSealed : false,
+            isAuxOpen: cSnap ? cSnap.isAuxOpen : false,
+            isSiphonOpen: cSnap ? cSnap.isSiphonOpen : false,
+            leftRatio: cSnap ? cSnap.leftRatio : 0.10,
+            rightRatio: cSnap ? cSnap.rightRatio : 0.40,
+            matchStatus: cSnap && cSnap.match ? cSnap.match.status : 'too_low',
+            crystalTrialElapsed: cSnap ? cSnap.crystalTrialElapsed : 0,
+            crystalTrialDuration: cSnap ? cSnap.crystalTrialDuration : 4.0,
+            stabilityLevel: balResult.stability.level,
+            windPhase: wSnap ? wSnap.phase : 'breeze',
+            windDirection: wSnap ? wSnap.direction : 1,
+            isGateUnlocked: gateUnlocked,
+            isFailed: gameState.isFailed
+          });
         }
         if (nextHint !== gameState.lastContextualHint) {
           syncContextualHintUI(nextHint);
@@ -2216,7 +2527,11 @@ function initGame() {
   }
 
   gameState.settings = loadSettings();
-  gameState.unlockedLevels = loadUnlockedLevels();
+  const savedProgress = loadProgress();
+  gameState.unlockedLevels = savedProgress.unlockedLevels;
+  gameState.completedLevels = savedProgress.completedLevels;
+  gameState.bestScores = savedProgress.bestScores;
+  gameState.bestTotalScore = savedProgress.bestTotalScore;
   gameState.dustMotes = window.TempleRenderer.createDustMotes(30);
 
   if (window.ClepsydraNetwork) {
@@ -2288,10 +2603,7 @@ function initGame() {
       onActivateSelected: () => activateChamberObject(gameState.selectedObjectId),
       onEscape: handleEscapeAction,
       onTogglePause: () => {
-        if (
-          (!levelCompleteOverlay || levelCompleteOverlay.hidden) &&
-          (!crystalFailOverlay || crystalFailOverlay.hidden)
-        ) {
+        if (!isOutcomeOverlayOpen()) {
           if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
           setPaused(!gameState.isPaused);
         }
@@ -2335,7 +2647,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 16 Level 3 (Forgotten Chamber) initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 17 — Full 5-Chamber Temple Campaign initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

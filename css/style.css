@@ -321,6 +321,12 @@ body {
   font-weight: 600;
 }
 
+.menu-progress-line {
+  margin-top: 0.35rem;
+  font-size: 0.74rem;
+  color: var(--gold-bright);
+}
+
 /* ==========================================================================
    Subscreen Headers & Footers
    ========================================================================== */
@@ -1390,6 +1396,47 @@ kbd {
 .complete-card {
   border-color: rgba(56, 189, 248, 0.68);
   box-shadow: 0 0 36px rgba(56, 189, 248, 0.25), 0 24px 60px rgba(0, 0, 0, 0.86);
+}
+
+.victory-card {
+  max-width: 440px;
+  border-color: rgba(245, 214, 130, 0.82);
+  box-shadow: 0 0 46px rgba(212, 166, 74, 0.36), 0 0 28px rgba(56, 189, 248, 0.22), 0 24px 64px rgba(0, 0, 0, 0.9);
+  animation: toastSlideIn 280ms ease;
+}
+
+.victory-kicker {
+  color: var(--gold-bright);
+}
+
+.victory-levels-list {
+  list-style: none;
+  margin-top: 0.85rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.38rem;
+  text-align: left;
+}
+
+.victory-level-chip {
+  padding: 0.32rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 78, 59, 0.34);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.victory-level-chip:last-child {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.victory-level-chip.is-incomplete {
+  background: rgba(42, 29, 19, 0.55);
+  border-color: rgba(212, 166, 74, 0.3);
+  color: var(--sand-muted);
 }
 
 .complete-score-panel {

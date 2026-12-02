@@ -72,6 +72,9 @@
         <p class="menu-status-line">
           Selected Chamber: <strong id="menu-selected-chamber">01 — Awakening</strong>
         </p>
+        <p id="menu-progress-line" class="menu-status-line menu-progress-line">
+          Progress: 0 / 5 Chambers Completed • Best Total: 0000
+        </p>
       </div>
     </section>
 
@@ -131,9 +134,9 @@
               <span class="level-num">CHAMBER 04</span>
               <span class="level-badge">LOCKED</span>
             </div>
-            <h3 class="level-name">Gale of the Sunken Spire</h3>
-            <p class="level-desc">Counteract shifting desert winds sweeping across the elevated stone conduits.</p>
-            <span class="level-meta">Difficulty: Master</span>
+            <h3 class="level-name">Storm of Sands</h3>
+            <p class="level-desc">Drain Vessel B down to 45% via the siphon and fill Vessel A amidst severe desert storms.</p>
+            <span class="level-meta">Difficulty: Hard • Fierce Sandstorms</span>
           </button>
 
           <!-- Level 5 -->
@@ -142,9 +145,9 @@
               <span class="level-num">CHAMBER 05</span>
               <span class="level-badge">LOCKED</span>
             </div>
-            <h3 class="level-name">Heart of the Clepsydra</h3>
-            <p class="level-desc">Master every ancient mechanism in harmony before the final sand-clock empties.</p>
-            <span class="level-meta">Difficulty: Grandmaster</span>
+            <h3 class="level-name">Final Obelisk</h3>
+            <p class="level-desc">Unite all three reservoirs, survive the Crystal Trial, and awaken the Final Obelisk.</p>
+            <span class="level-meta">Difficulty: Expert • All Mechanics</span>
           </button>
         </div>
 
@@ -705,6 +708,54 @@
               </div>
             </div>
           </div>
+
+          <!-- Grand Victory Overlay (shown upon completing Level 5: Final Obelisk) -->
+          <div id="final-victory-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+            <div class="pause-card victory-card">
+              <span class="subscreen-kicker victory-kicker">ALL FIVE CHAMBERS CONQUERED</span>
+              <h2 id="victory-title" class="subscreen-title">FINAL OBELISK AWAKENED!</h2>
+              <p id="victory-summary" class="pause-subtitle">
+                You have mastered water, wind, crystal, and ancient stone across every chamber of Glyph Clepsydra.
+              </p>
+              <p id="victory-time-info" class="complete-time-info">
+                Final Time Taken: 00:00 • Time Remaining: 04:15
+              </p>
+
+              <div class="complete-score-panel">
+                <div class="score-line">
+                  <span>Level 5 Obelisk Score</span>
+                  <strong id="victory-level-score">+100</strong>
+                </div>
+                <div class="score-line score-line-total">
+                  <span>Grand Total Score</span>
+                  <strong id="victory-total-score">0000</strong>
+                </div>
+              </div>
+
+              <ul id="victory-levels-list" class="victory-levels-list" aria-label="Completed Sanctuary Levels">
+                <li id="victory-lvl-1" class="victory-level-chip">✓ 01 Awakening</li>
+                <li id="victory-lvl-2" class="victory-level-chip">✓ 02 Desert Trial</li>
+                <li id="victory-lvl-3" class="victory-level-chip">✓ 03 Forgotten Chamber</li>
+                <li id="victory-lvl-4" class="victory-level-chip">✓ 04 Storm of Sands</li>
+                <li id="victory-lvl-5" class="victory-level-chip">✓ 05 Final Obelisk</li>
+              </ul>
+
+              <div class="pause-actions">
+                <button type="button" id="btn-victory-replay5" class="temple-btn temple-btn-primary" data-action="restart-chamber">
+                  <span class="btn-icon" aria-hidden="true">↺</span>
+                  <span class="btn-text">REPLAY LEVEL 5</span>
+                </button>
+                <button type="button" id="btn-victory-newgame" class="temple-btn" data-action="replay-game">
+                  <span class="btn-icon" aria-hidden="true">▶</span>
+                  <span class="btn-text">REPLAY ENTIRE GAME</span>
+                </button>
+                <button type="button" class="temple-btn temple-btn-subtle" data-action="back-menu">
+                  <span class="btn-icon" aria-hidden="true">←</span>
+                  <span class="btn-text">MAIN MENU</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </main>
 
         <!-- Bottom Temple Plinth Bar -->
@@ -754,6 +805,8 @@
   <script src="js/levels/level1.js" defer></script>
   <script src="js/levels/level2.js" defer></script>
   <script src="js/levels/level3.js" defer></script>
+  <script src="js/levels/level4.js" defer></script>
+  <script src="js/levels/level5.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/main.js" defer></script>

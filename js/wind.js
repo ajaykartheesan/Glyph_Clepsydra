@@ -40,7 +40,7 @@
       this.particleCount = Math.max(12, config.particleCount || 42);
       this.config = {
         enabled: Boolean(config.enabled),
-        mode: config.mode === 'subterranean' ? 'subterranean' : 'surface',
+        mode: ['subterranean', 'storm', 'obelisk', 'surface'].includes(config.mode) ? config.mode : 'surface',
         baseStrength: clamp(config.baseStrength ?? 0.28, 0, 1),
         gustStrength: clamp(config.gustStrength ?? 0.85, 0, 1),
         gustPeriod: Math.max(4, config.gustPeriod ?? 11.0),

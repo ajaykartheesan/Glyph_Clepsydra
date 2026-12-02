@@ -216,9 +216,53 @@
     }
   }
 
+  /**
+   * Plays a celebratory ascending victory fanfare upon completing the Final Obelisk.
+   */
+  function playVictoryFanfare() {
+    if (!currentSettings.sfxEnabled) {
+      return;
+    }
+    const sfxLevel = currentSettings.masterVolume * currentSettings.sfxVolume;
+    if (sfxLevel <= 0.01) {
+      return;
+    }
+    const ctx = ensureContext();
+    if (!ctx) {
+      return;
+    }
+
+    try {
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+      const baseTime = ctx.currentTime;
+      const peak = Math.min(0.14, sfxLevel * 0.14);
+
+      for (let i = 0; i < notes.length; i++) {
+        const start = baseTime + i * 0.11;
+        const dur = i === notes.length - 1 ? 0.55 : 0.24;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i === notes.length - 1 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(notes[i], start);
+
+        gain.gain.setValueAtTime(0.0005, start);
+        gain.gain.linearRampToValueAtTime(peak, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.03);
+      }
+    } catch (err) {
+      // Ignore restricted audio errors
+    }
+  }
+
   global.TempleAudio = {
     updateSettings,
     playChime,
-    playWindGust
+    playWindGust,
+    playVictoryFanfare
   };
 })(window);

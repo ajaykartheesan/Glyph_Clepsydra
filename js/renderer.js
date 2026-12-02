@@ -166,13 +166,25 @@
   /**
    * Draws the full-bleed ancient sandstone temple chamber background (Layer 1).
    */
-  function drawTempleBackdrop(ctx, width, height, time, isUnderground = false) {
-    // Base vertical sandstone / subterranean basalt shadow gradient
+  function drawTempleBackdrop(ctx, width, height, time, theme = 'surface') {
+    const isUnderground = theme === 'underground';
+    const isObelisk = theme === 'obelisk';
+    const isStorm = theme === 'storm';
+
+    // Base vertical temple shadow gradient tailored by chamber environment
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
     if (isUnderground) {
       bgGrad.addColorStop(0, '#16110e');
       bgGrad.addColorStop(0.5, '#120d0a');
       bgGrad.addColorStop(1, '#080605');
+    } else if (isObelisk) {
+      bgGrad.addColorStop(0, '#192230');
+      bgGrad.addColorStop(0.42, '#291c14');
+      bgGrad.addColorStop(1, '#0d0907');
+    } else if (isStorm) {
+      bgGrad.addColorStop(0, '#3a2414');
+      bgGrad.addColorStop(0.5, '#25170e');
+      bgGrad.addColorStop(1, '#120b06');
     } else {
       bgGrad.addColorStop(0, '#2e2015');
       bgGrad.addColorStop(0.5, '#1e140d');
@@ -219,9 +231,11 @@
     }
     ctx.restore();
 
-    // Volumetric sunlight rays for surface chambers, or cool arcane shafts for underground vault
+    // Environment lighting: surface sunlight, underground glow, or dramatic Final Obelisk aurora
     if (isUnderground) {
       drawSubterraneanVaultGlow(ctx, width, height, time);
+    } else if (isObelisk) {
+      drawFinalObeliskBackdropGlow(ctx, width, height, time);
     } else {
       drawSunlightRays(ctx, width, height, time);
     }
@@ -284,6 +298,65 @@
     glow.addColorStop(1, 'rgba(8, 12, 18, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  /**
+   * Draws dramatic cyan and gilded gold radiant sanctum lighting for Level 5 (Final Obelisk).
+   */
+  function drawFinalObeliskBackdropGlow(ctx, width, height, time) {
+    ctx.save();
+    const cx = width * 0.52;
+    const cy = height * 0.38;
+    const halo = ctx.createRadialGradient(cx, cy, 24, cx, cy, Math.max(width, height) * 0.58);
+    halo.addColorStop(0, `rgba(140, 228, 255, ${0.18 + Math.sin(time * 1.8) * 0.03})`);
+    halo.addColorStop(0.4, 'rgba(245, 214, 130, 0.09)');
+    halo.addColorStop(1, 'rgba(8, 12, 18, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  /**
+   * Draws elaborate gilded sanctuary filigree, concentric obelisk stage halo rings,
+   * and glowing rune conduits for Level 5 (Final Obelisk).
+   */
+  function drawFinalObeliskDetails(ctx, stages, gateUnlocked, time) {
+    ctx.save();
+    const cx = 580;
+    const cy = 265;
+    const completedCount = stages ? stages.filter((s) => s.completed).length : 0;
+
+    // Three concentric golden & cyan arcane rings reflecting Stages 1..3 progress
+    for (let ring = 0; ring < 3; ring++) {
+      const radius = 58 + ring * 26;
+      const active = ring < completedCount || gateUnlocked;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(time * (ring % 2 === 0 ? 0.32 : -0.24) + ring * 0.8);
+      ctx.strokeStyle = active
+        ? `rgba(140, 228, 255, ${0.52 + 0.18 * Math.sin(time * 3 + ring)})`
+        : 'rgba(212, 166, 74, 0.24)';
+      ctx.lineWidth = active ? 2.4 : 1.4;
+      ctx.setLineDash(active ? [22, 10] : [10, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Golden sanctum keystone crest above beam
+    ctx.strokeStyle = gateUnlocked ? '#6ee7b7' : PALETTE.goldBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 118);
+    ctx.lineTo(cx + 18, cy - 92);
+    ctx.lineTo(cx, cy - 66);
+    ctx.lineTo(cx - 18, cy - 92);
+    ctx.closePath();
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -2084,10 +2157,14 @@
     const splashes = network ? network.splashes : [];
     const isDripActive = network ? network.isDripActive : false;
 
-    const isUnderground = Boolean(state.level === 3 || (network && network.hasThirdReservoir));
+    const theme =
+      state.levelTheme ||
+      (state.level === 3 ? 'underground' : state.level === 4 ? 'storm' : state.level === 5 ? 'obelisk' : 'surface');
+    const isUnderground = theme === 'underground';
+    const isObelisk = theme === 'obelisk';
 
-    // 1. Draw full-bleed sandstone / underground backdrop and floating dust motes
-    drawTempleBackdrop(ctx, width, height, elapsedTime, isUnderground);
+    // 1. Draw full-bleed sandstone / themed backdrop and floating dust motes
+    drawTempleBackdrop(ctx, width, height, elapsedTime, theme);
     if (!settings || settings.particlesEnabled !== false) {
       drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
     }
@@ -2101,13 +2178,21 @@
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
-    // 3. Draw temple architecture, stone floor, siphon connection, and underground details
+    // 3. Draw temple architecture, stone floor, siphon connection, and themed chamber accents
     drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
-    if (isUnderground) {
+    if (isUnderground || (network && network.hasThirdReservoir)) {
       drawUndergroundForgottenDetails(
         ctx,
         network ? network.auxConduit : null,
         Boolean(network && network.auxSealed),
+        elapsedTime
+      );
+    }
+    if (isObelisk) {
+      drawFinalObeliskDetails(
+        ctx,
+        network ? network.stages : null,
+        Boolean(gate && gate.isUnlocked),
         elapsedTime
       );
     }
