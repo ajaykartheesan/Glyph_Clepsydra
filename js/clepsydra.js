@@ -292,6 +292,21 @@
       if (config.siphonSpeed !== undefined) {
         this.flowSpeed = Math.max(0.5, config.siphonSpeed);
       }
+      if (config.siphonOpen !== undefined) {
+        this.isOpen = Boolean(config.siphonOpen);
+      }
+    }
+
+    setOpen(open) {
+      this.isOpen = Boolean(open);
+      if (!this.isOpen) {
+        this.flowRate = 0;
+      }
+      return this.isOpen;
+    }
+
+    toggleOpen() {
+      return this.setOpen(!this.isOpen);
     }
 
     /**
@@ -379,11 +394,59 @@
   }
 
   /**
-   * Coordinates the two-node Clepsydra network (Vessel A, Vessel B, Dripper, Siphon).
+   * Represents the Ancient Temple Gate mechanism unlocked by matching water levels.
+   */
+  class AncientGate {
+    constructor(options = {}) {
+      this.x = options.x || 1045;
+      this.baseY = options.baseY || 515;
+      this.openSpeed = options.openSpeed || 0.9; // full opening in ~1.1s
+      this.reset();
+    }
+
+    reset() {
+      this.isUnlocked = false;
+      this.isOpen = false;
+      this.activationLocked = false;
+      this.openProgress = 0; // 0 = closed, 1 = fully open
+      this.unlockPulse = 0;
+    }
+
+    /**
+     * Unlocks and begins opening the gate once; prevents repeated activation.
+     *
+     * @returns {boolean} True if newly unlocked on this call.
+     */
+    unlock() {
+      if (this.activationLocked || this.isUnlocked) {
+        return false;
+      }
+      this.isUnlocked = true;
+      this.isOpen = true;
+      this.activationLocked = true;
+      this.unlockPulse = 1;
+      return true;
+    }
+
+    update(dt) {
+      if (dt <= 0) return;
+      if (this.isOpen && this.openProgress < 1) {
+        this.openProgress = Math.min(1, this.openProgress + dt * this.openSpeed);
+      }
+      if (this.unlockPulse > 0) {
+        this.unlockPulse = Math.max(0, this.unlockPulse - dt * 1.15);
+      }
+    }
+  }
+
+  /**
+   * Coordinates the two-node Clepsydra network (Vessel A, Vessel B, Dripper, Siphon, Gate).
    */
   class ClepsydraSystem {
     constructor(config = {}) {
       const floorY = config.floorY || 515;
+
+      this.tolerance = config.tolerance ?? 0.03; // +/- 3% default matching tolerance
 
       this.vesselA = new WaterVessel({
         id: 'vessel-left',
@@ -394,8 +457,8 @@
         baseY: floorY,
         width: 94,
         height: 184,
-        waterLevel: config.leftWater ?? 0.65,
-        targetLevel: config.targetWater ?? 0.5,
+        waterLevel: config.leftWater ?? 0.25,
+        targetLevel: config.targetLeft ?? config.targetWater ?? 0.5,
         portSide: 'right',
         portOffsetY: -50
       });
@@ -409,8 +472,8 @@
         baseY: floorY,
         width: 96,
         height: 184,
-        waterLevel: config.rightWater ?? 0.35,
-        targetLevel: config.targetWater ?? 0.5,
+        waterLevel: config.rightWater ?? 0.25,
+        targetLevel: config.targetRight ?? config.targetWater ?? 0.5,
         portSide: 'left',
         portOffsetY: -50
       });
@@ -429,25 +492,89 @@
         sourceVessel: this.vesselA,
         targetVessel: this.vesselB,
         trenchY: floorY + 21,
-        flowSpeed: config.siphonSpeed || 8.0
+        flowSpeed: config.siphonSpeed || 8.0,
+        isOpen: config.siphonOpen !== false
+      });
+
+      this.gate = new AncientGate({
+        x: config.gateX || 1045,
+        baseY: floorY
       });
 
       this.droplets = [];
       this.splashes = [];
+      this.isCompleted = false;
       this.lastChamberConfig = null;
     }
 
     /**
-     * Starts or stops the water-drip & active flow mechanism.
+     * Compares Vessel A and Vessel B levels against their configured targets and tolerance.
+     */
+    evaluateMatch() {
+      const tol = this.tolerance;
+      const diffA = this.vesselA.waterLevel - this.vesselA.targetLevel;
+      const diffB = this.vesselB.waterLevel - this.vesselB.targetLevel;
+
+      const getVesselState = (diff) => {
+        if (Math.abs(diff) <= tol) return 'matched';
+        return diff < 0 ? 'too_low' : 'too_high';
+      };
+
+      const aState = getVesselState(diffA);
+      const bState = getVesselState(diffB);
+      const isMatched = aState === 'matched' && bState === 'matched';
+
+      if (this.gate.isUnlocked) {
+        return {
+          status: 'unlocked',
+          message: 'Ancient gate unlocked!',
+          aState: 'matched',
+          bState: 'matched',
+          isMatched: true
+        };
+      }
+
+      if (isMatched) {
+        return {
+          status: 'matched',
+          message: 'Levels matched!',
+          aState,
+          bState,
+          isMatched: true
+        };
+      }
+
+      if (aState === 'too_high' || bState === 'too_high') {
+        return {
+          status: 'too_high',
+          message: 'Water level too high',
+          aState,
+          bState,
+          isMatched: false
+        };
+      }
+
+      return {
+        status: 'too_low',
+        message: 'Water level too low',
+        aState,
+        bState,
+        isMatched: false
+      };
+    }
+
+    /**
+     * Starts or stops the water-drip mechanism.
      */
     setDripActive(active) {
+      if (this.gate.isUnlocked && active) {
+        return false;
+      }
       this.dripper.setActive(active);
       if (!active) {
-        // Fade any in-flight droplets cleanly without altering water levels after stop
         for (let i = 0; i < this.droplets.length; i++) {
           this.droplets[i].fading = true;
         }
-        this.siphon.flowRate = 0;
       }
       return this.dripper.isActive;
     }
@@ -456,20 +583,36 @@
       return this.setDripActive(!this.dripper.isActive);
     }
 
+    setSiphonOpen(open) {
+      if (this.gate.isUnlocked) {
+        return this.siphon.isOpen;
+      }
+      return this.siphon.setOpen(open);
+    }
+
+    toggleSiphon() {
+      if (this.gate.isUnlocked) {
+        return this.siphon.isOpen;
+      }
+      return this.siphon.toggleOpen();
+    }
+
     /**
-     * Applies per-level configuration and resets transient droplets/splashes.
+     * Applies per-level configuration and resets transient droplets, splashes, and gate state.
      */
     configureForChamber(chamber) {
       if (!chamber) return;
       this.lastChamberConfig = { ...chamber };
+      this.tolerance = chamber.tolerance ?? 0.03;
+
       this.vesselA.configure({
         waterLevel: chamber.leftWater,
-        targetLevel: chamber.targetWater ?? 0.5,
+        targetLevel: chamber.targetLeft ?? chamber.targetWater ?? 0.5,
         capacity: chamber.capacity ?? 100
       });
       this.vesselB.configure({
         waterLevel: chamber.rightWater,
-        targetLevel: chamber.targetWater ?? 0.5,
+        targetLevel: chamber.targetRight ?? chamber.targetWater ?? 0.5,
         capacity: chamber.capacity ?? 100
       });
       this.dripper.configure({
@@ -477,17 +620,20 @@
         dropInterval: chamber.dropInterval
       });
       this.siphon.configure({
-        siphonSpeed: chamber.siphonSpeed
+        siphonSpeed: chamber.siphonSpeed,
+        siphonOpen: chamber.siphonOpen !== undefined ? chamber.siphonOpen : true
       });
       this.dripper.setActive(false);
       this.siphon.flowRate = 0;
       this.siphon.flowPhase = 0;
+      this.gate.reset();
+      this.isCompleted = false;
       this.droplets = [];
       this.splashes = [];
     }
 
     /**
-     * Resets the current chamber back to its initial configured water levels.
+     * Resets the current chamber back to its initial configured water levels and closed gate.
      */
     reset() {
       if (this.lastChamberConfig) {
@@ -496,34 +642,30 @@
     }
 
     /**
-     * Advances dripping, droplet physics, splashes, and siphon flow based on elapsed time.
-     * Prevents any water level changes while paused or stopped.
+     * Advances dripping, droplet physics, splashes, siphon flow, matching check, and gate opening.
+     * Prevents any water level changes while paused.
      */
     update(dt, isPaused) {
       if (isPaused || dt <= 0) {
-        return { splashed: false, waterChanged: false };
+        return { splashed: false, waterChanged: false, unlockedNow: false, match: this.evaluateMatch() };
       }
 
-      // Decay surface agitation smoothly
       this.vesselA.surfaceAgitation = Math.max(0, this.vesselA.surfaceAgitation - dt * 1.4);
       this.vesselB.surfaceAgitation = Math.max(0, this.vesselB.surfaceAgitation - dt * 1.4);
 
-      // Advance existing splash animations
       for (let i = this.splashes.length - 1; i >= 0; i--) {
         if (!this.splashes[i].update(dt)) {
           this.splashes.splice(i, 1);
         }
       }
 
-      // Spawn new droplets only when mechanism is active
-      if (this.dripper.isActive) {
+      if (this.dripper.isActive && !this.gate.isUnlocked) {
         const newlySpawned = this.dripper.update(dt);
         for (let i = 0; i < newlySpawned.length; i++) {
           this.droplets.push(newlySpawned[i]);
         }
       }
 
-      // Advance falling droplets; only credit volume when mechanism is active
       let splashed = false;
       let waterChanged = false;
 
@@ -533,7 +675,7 @@
         if (status === 'gone') {
           this.droplets.splice(i, 1);
         } else if (status === 'impact') {
-          if (this.dripper.isActive && drop.targetVessel) {
+          if (this.dripper.isActive && !this.gate.isUnlocked && drop.targetVessel) {
             const added = drop.targetVessel.addVolume(drop.volume);
             if (added > 0) {
               waterChanged = true;
@@ -546,31 +688,59 @@
         }
       }
 
-      // Transfer water via siphon only while the mechanism is active (not stopped or paused)
-      const transferred = this.siphon.updateFlow(dt, this.dripper.isActive);
+      // Transfer water through siphon when siphon valve is open and chamber not yet completed
+      const transferred = this.siphon.updateFlow(dt, this.siphon.isOpen && !this.gate.isUnlocked);
       if (transferred !== 0) {
         waterChanged = true;
       }
 
-      return { splashed, waterChanged };
+      // Check water-level matching condition and trigger Ancient Gate once
+      let unlockedNow = false;
+      const preMatch = this.evaluateMatch();
+      if (preMatch.isMatched && !this.gate.isUnlocked) {
+        unlockedNow = this.gate.unlock();
+        if (unlockedNow) {
+          this.setDripActive(false);
+          this.siphon.flowRate = 0;
+          this.isCompleted = true;
+        }
+      }
+
+      this.gate.update(dt);
+
+      return {
+        splashed,
+        waterChanged,
+        unlockedNow,
+        match: this.evaluateMatch()
+      };
     }
 
     /**
      * Returns a read-only snapshot for the HUD and renderer.
      */
     getSnapshot() {
+      const match = this.evaluateMatch();
       return {
         vesselA: this.vesselA,
         vesselB: this.vesselB,
         dripper: this.dripper,
         siphon: this.siphon,
+        gate: this.gate,
         droplets: this.droplets,
         splashes: this.splashes,
         isDripActive: this.dripper.isActive,
+        isSiphonOpen: this.siphon.isOpen,
+        isGateUnlocked: this.gate.isUnlocked,
+        isCompleted: this.isCompleted,
+        tolerance: this.tolerance,
+        match,
         leftRatio: this.vesselA.waterLevel,
         rightRatio: this.vesselB.waterLevel,
         leftPercent: this.vesselA.getPercentage(),
-        rightPercent: this.vesselB.getPercentage()
+        rightPercent: this.vesselB.getPercentage(),
+        targetLeftPercent: Math.round(this.vesselA.targetLevel * 100),
+        targetRightPercent: Math.round(this.vesselB.targetLevel * 100)
       };
     }
   }
@@ -581,6 +751,7 @@
     WaterSplash,
     WaterDripper,
     SiphonConnection,
+    AncientGate,
     ClepsydraSystem
   };
 })(window);

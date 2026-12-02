@@ -273,11 +273,11 @@
 
             <div class="control-item control-item-wide">
               <div class="keycap-group" aria-hidden="true">
-                <kbd>F</kbd> <span class="key-or">•</span> <kbd>Esc</kbd> <span class="key-or">or</span> <kbd>P</kbd>
+                <kbd>F</kbd> <span class="key-or">•</span> <kbd>G</kbd> <span class="key-or">•</span> <kbd>Esc</kbd> <span class="key-or">or</span> <kbd>P</kbd>
               </div>
               <div class="control-copy">
-                <strong>Flow Shortcut &amp; Pause</strong>
-                <span>Press F anytime during gameplay to toggle dripping; Esc or P pauses/resumes.</span>
+                <strong>Flow, Siphon &amp; Pause</strong>
+                <span>Press F to toggle dripping, G to open/close the Siphon valve, and Esc or P to pause.</span>
               </div>
             </div>
           </div>
@@ -421,6 +421,9 @@
             <button type="button" id="btn-drip-toggle" class="nav-chip-btn" data-action="toggle-drip" aria-pressed="false" aria-label="Start or Stop Water Dripping">
               💧 Start Drip
             </button>
+            <button type="button" id="btn-siphon-toggle" class="nav-chip-btn nav-chip-active" data-action="toggle-siphon" aria-pressed="true" aria-label="Open or Close Siphon Valve">
+              🔀 Siphon: Open
+            </button>
             <button type="button" id="btn-restart" class="nav-chip-btn" data-action="restart-chamber" aria-label="Restart Chamber Water Levels">
               ↺ Restart
             </button>
@@ -463,25 +466,30 @@
           </div>
 
           <div class="hud-card hud-card-water">
-            <span class="hud-label">Water Level Indicators</span>
+            <div class="hud-water-header">
+              <span class="hud-label">Water Level Indicators</span>
+              <span id="hud-match-status" class="hud-match-pill is-low">Water level too low</span>
+            </div>
             <div class="water-gauges">
               <div class="water-gauge">
                 <div class="water-gauge-meta">
-                  <span>Vessel A</span>
-                  <span id="hud-water-left-value">65%</span>
+                  <span>Vessel A <small id="hud-water-left-target" class="target-tag">(Target 50%)</small></span>
+                  <span id="hud-water-left-value">25%</span>
                 </div>
-                <div id="hud-water-left-track" class="water-track" role="progressbar" aria-label="Vessel A water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
-                  <div id="hud-water-left-fill" class="water-fill" style="width: 65%;"></div>
+                <div id="hud-water-left-track" class="water-track" role="progressbar" aria-label="Vessel A water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
+                  <div id="hud-water-left-fill" class="water-fill" style="width: 25%;"></div>
+                  <span id="hud-water-left-marker" class="water-target-marker" style="left: 50%;" title="Target Level"></span>
                 </div>
               </div>
 
               <div class="water-gauge">
                 <div class="water-gauge-meta">
-                  <span>Vessel B</span>
-                  <span id="hud-water-right-value">35%</span>
+                  <span>Vessel B <small id="hud-water-right-target" class="target-tag">(Target 50%)</small></span>
+                  <span id="hud-water-right-value">25%</span>
                 </div>
-                <div id="hud-water-right-track" class="water-track" role="progressbar" aria-label="Vessel B water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
-                  <div id="hud-water-right-fill" class="water-fill" style="width: 35%;"></div>
+                <div id="hud-water-right-track" class="water-track" role="progressbar" aria-label="Vessel B water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
+                  <div id="hud-water-right-fill" class="water-fill" style="width: 25%;"></div>
+                  <span id="hud-water-right-marker" class="water-target-marker" style="left: 50%;" title="Target Level"></span>
                 </div>
               </div>
             </div>
@@ -529,6 +537,32 @@
               </div>
             </div>
           </div>
+
+          <!-- Level Completed Overlay (shown after Ancient Gate unlocks) -->
+          <div id="level-complete-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="complete-title" hidden>
+            <div class="pause-card complete-card">
+              <span class="subscreen-kicker complete-kicker">LEVEL COMPLETED</span>
+              <h2 id="complete-title" class="subscreen-title">ANCIENT GATE UNLOCKED!</h2>
+              <p id="complete-summary" class="pause-subtitle">
+                Levels matched! Both clepsydra vessels reached harmonic equilibrium.
+              </p>
+
+              <div class="pause-actions">
+                <button type="button" id="btn-next-chamber" class="temple-btn temple-btn-primary" data-action="next-chamber">
+                  <span class="btn-icon" aria-hidden="true">▶</span>
+                  <span class="btn-text">NEXT CHAMBER</span>
+                </button>
+                <button type="button" id="btn-complete-restart" class="temple-btn" data-action="restart-chamber">
+                  <span class="btn-icon" aria-hidden="true">↺</span>
+                  <span class="btn-text">REPLAY CHAMBER</span>
+                </button>
+                <button type="button" class="temple-btn temple-btn-subtle" data-action="back-menu">
+                  <span class="btn-icon" aria-hidden="true">←</span>
+                  <span class="btn-text">MAIN MENU</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </main>
 
         <!-- Bottom Temple Plinth Bar -->
@@ -540,7 +574,7 @@
             <span class="legend-item"><i class="dot-blue"></i> Fragile Crystal</span>
             <span class="legend-item"><i class="dot-gold"></i> Ancient Gate</span>
           </div>
-          <span id="footer-control-hint" class="footer-note">WASD / Arrows: Focus • Space / Click: Drip &amp; Activate • F: Toggle Drip • Esc: Pause</span>
+          <span id="footer-control-hint" class="footer-note">WASD / Arrows: Focus • Space / Click: Activate • F: Drip • G: Siphon • Esc: Pause</span>
         </footer>
 
       </div>

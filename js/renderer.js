@@ -84,13 +84,24 @@
     {
       id: 'ancient-gate',
       name: 'Ancient Gate',
-      hint: 'Click or press Space to pulse the portal glyph seal',
+      hint: 'Match Vessel A & B target levels to unlock the Ancient Gate',
       x: 956,
       y: 248,
       w: 178,
       h: 272,
       centerX: 1045,
       centerY: 382
+    },
+    {
+      id: 'siphon-valve',
+      name: 'Siphon Valve',
+      hint: 'Click or press Space / G to open or close the Siphon connection',
+      x: 410,
+      y: 522,
+      w: 170,
+      h: 60,
+      centerX: 495,
+      centerY: 548
     }
   ];
 
@@ -348,13 +359,16 @@
    */
   function drawSiphonConduits(ctx, siphon, isDripActive, time) {
     ctx.save();
+    const isOpen = siphon ? siphon.isOpen : true;
     const flowRate = siphon ? siphon.flowRate : 0;
-    const isFlowing = Math.abs(flowRate) > 0.01;
-    const conduitGlow = isFlowing
-      ? 0.72 + Math.sin(time * 4.5) * 0.18
-      : isDripActive
-        ? 0.48 + Math.sin(time * 2.0) * 0.12
-        : 0.28;
+    const isFlowing = isOpen && Math.abs(flowRate) > 0.01;
+    const conduitGlow = !isOpen
+      ? 0.14
+      : isFlowing
+        ? 0.72 + Math.sin(time * 4.5) * 0.18
+        : isDripActive
+          ? 0.48 + Math.sin(time * 2.0) * 0.12
+          : 0.34;
 
     // 1. Stone floor trench housing the Vessel A <-> Vessel B siphon pipe
     const trenchLeft = 175;
@@ -459,20 +473,22 @@
     ctx.font = '600 11px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let netText = 'SIPHON: STANDBY (A ⟷ B)';
+    let netText = isOpen ? 'SIPHON: OPEN (A ⟷ B)' : 'SIPHON: CLOSED';
     if (isFlowing) {
       netText = flowRate > 0 ? 'SIPHON: FLOWING A → B' : 'SIPHON: FLOWING B → A';
-    } else if (isDripActive) {
-      netText = 'SIPHON: EQUILIBRIUM (A ⟷ B)';
     }
     const netW = ctx.measureText(netText).width + 24;
     traceRoundedRect(ctx, 495 - netW / 2, STAGE_HEIGHT - 44, netW, 22, 11);
-    ctx.fillStyle = 'rgba(18, 12, 8, 0.88)';
+    ctx.fillStyle = isOpen ? 'rgba(18, 12, 8, 0.88)' : 'rgba(42, 22, 14, 0.9)';
     ctx.fill();
-    ctx.strokeStyle = isFlowing ? 'rgba(140, 228, 255, 0.72)' : 'rgba(56, 189, 248, 0.42)';
+    ctx.strokeStyle = !isOpen
+      ? 'rgba(212, 166, 74, 0.55)'
+      : isFlowing
+        ? 'rgba(140, 228, 255, 0.72)'
+        : 'rgba(56, 189, 248, 0.42)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = isFlowing ? '#e0f7ff' : PALETTE.blueBright;
+    ctx.fillStyle = !isOpen ? PALETTE.goldBright : isFlowing ? '#e0f7ff' : PALETTE.blueBright;
     ctx.fillText(netText, 495, STAGE_HEIGHT - 32.5);
 
     ctx.restore();
@@ -640,7 +656,7 @@
    * 1. Draws a visually distinct carved sandstone Clepsydra Water Vessel (Vessel A or Vessel B)
    * with visible stone interior, measurement markings, target line, and glowing cyan water.
    */
-  function drawWaterVessel(ctx, vessel, time) {
+  function drawWaterVessel(ctx, vessel, time, tolerance) {
     ctx.save();
     const centerX = vessel.x;
     const baseY = vessel.baseY;
@@ -652,7 +668,11 @@
     const isVariantA = vessel.variant !== 'monolith';
     const fillRatio = vessel.waterLevel;
     const targetLevel = vessel.targetLevel !== undefined ? vessel.targetLevel : 0.5;
+    const tol = tolerance !== undefined ? tolerance : 0.03;
+    const diff = fillRatio - targetLevel;
+    const matchState = Math.abs(diff) <= tol ? 'matched' : diff < 0 ? 'low' : 'high';
     const percent = Math.round(fillRatio * 100);
+    const targetPercent = Math.round(targetLevel * 100);
 
     // 1. Soft glowing cyan aura behind the vessel
     const aura = ctx.createRadialGradient(centerX, outerY + outerH * 0.6, 12, centerX, outerY + outerH * 0.6, 100);
@@ -790,10 +810,14 @@
       }
     }
 
-    // Target equilibrium reference line across the window
+    // Target tolerance band and dashed equilibrium reference line across the window
     const targetY = winY + winH - 4 - usableH * targetLevel;
-    ctx.strokeStyle = 'rgba(245, 214, 130, 0.72)';
-    ctx.lineWidth = 1.4;
+    const bandHalfH = usableH * tol;
+    ctx.fillStyle = matchState === 'matched' ? 'rgba(52, 211, 153, 0.24)' : 'rgba(245, 214, 130, 0.14)';
+    ctx.fillRect(winX + 2, targetY - bandHalfH, winW - 4, bandHalfH * 2);
+
+    ctx.strokeStyle = matchState === 'matched' ? '#6ee7b7' : 'rgba(245, 214, 130, 0.85)';
+    ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     ctx.moveTo(winX + 4, targetY);
@@ -849,17 +873,27 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(vessel.code || 'A', centerX, outerY - 1.5);
 
-    // Clear percentage readout inside upper cavity or just above surface
+    // Clear percentage readout inside upper cavity or just above surface (color-coded by match state)
     const badgeY = Math.max(winY + 14, Math.min(winY + winH - 16, waterTopY - 13));
-    ctx.fillStyle = 'rgba(11, 24, 34, 0.84)';
-    traceRoundedRect(ctx, centerX - 22, badgeY - 9, 44, 18, 6);
+    ctx.fillStyle = 'rgba(11, 24, 34, 0.88)';
+    traceRoundedRect(ctx, centerX - 24, badgeY - 9, 48, 18, 6);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle =
+      matchState === 'matched'
+        ? '#34d399'
+        : matchState === 'high'
+          ? '#f87171'
+          : 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = '#e0f7ff';
+    ctx.fillStyle = matchState === 'matched' ? '#6ee7b7' : matchState === 'high' ? '#fca5a5' : '#e0f7ff';
     ctx.font = 'bold 11px "Segoe UI", sans-serif';
     ctx.fillText(`${percent}%`, centerX, badgeY + 0.5);
+
+    // Target indicator tag on top rim corner
+    ctx.fillStyle = PALETTE.goldBright;
+    ctx.font = '600 10px "Segoe UI", sans-serif';
+    ctx.fillText(`T:${targetPercent}%`, centerX, outerY - 19);
 
     // Bottom plaque label
     drawElementLabel(ctx, centerX, baseY + 34, `${(vessel.label || 'VESSEL').toUpperCase()} • ${percent}%`);
@@ -1129,14 +1163,17 @@
   }
 
   /**
-   * 5. Draws the Ancient Temple Gate with a glowing glyph seal.
+   * 5. Draws the Ancient Temple Gate with sliding sandstone doors and unlocked portal glow.
    */
-  function drawAncientGate(ctx, centerX, time) {
+  function drawAncientGate(ctx, centerX, gate, time) {
     ctx.save();
     const gateW = 152;
     const gateH = 248;
     const leftX = centerX - gateW / 2;
     const topY = FLOOR_Y - gateH;
+    const openProgress = gate ? gate.openProgress : 0;
+    const isUnlocked = gate ? gate.isUnlocked : false;
+    const unlockPulse = gate ? gate.unlockPulse : 0;
 
     // Outer stepped stone threshold
     ctx.fillStyle = PALETTE.sandDark;
@@ -1150,7 +1187,7 @@
     ctx.fillStyle = frameGrad;
     traceRoundedRect(ctx, leftX, topY, gateW, gateH - 14, 14);
     ctx.fill();
-    ctx.strokeStyle = PALETTE.goldMid;
+    ctx.strokeStyle = isUnlocked ? '#6ee7b7' : PALETTE.goldMid;
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -1161,51 +1198,102 @@
     ctx.lineWidth = 1.5;
     ctx.strokeRect(leftX - 10, topY - 14, gateW + 20, 18);
 
-    // Recessed inner portal doors
+    // Glowing keystone rune above portal
+    ctx.fillStyle = isUnlocked ? '#6ee7b7' : 'rgba(56, 189, 248, 0.55)';
+    ctx.beginPath();
+    ctx.arc(centerX, topY + 18, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner portal opening (clipped for sliding doors + portal vortex)
     const innerW = gateW - 44;
     const innerH = gateH - 52;
     const innerX = centerX - innerW / 2;
     const innerY = topY + 38;
+
+    ctx.save();
     traceRoundedRect(ctx, innerX, innerY, innerW, innerH, 48);
-    ctx.fillStyle = '#18110c';
-    ctx.fill();
+    ctx.clip();
+
+    // Radiant cyan & antique-gold sanctuary portal behind the doors
+    const portalGrad = ctx.createRadialGradient(
+      centerX,
+      innerY + innerH * 0.52,
+      6,
+      centerX,
+      innerY + innerH * 0.52,
+      innerH * 0.62
+    );
+    if (openProgress > 0.02) {
+      portalGrad.addColorStop(0, '#e0f7ff');
+      portalGrad.addColorStop(0.35, '#38bdf8');
+      portalGrad.addColorStop(0.75, '#0b4f6c');
+      portalGrad.addColorStop(1, '#100c08');
+    } else {
+      portalGrad.addColorStop(0, '#18110c');
+      portalGrad.addColorStop(1, '#120c08');
+    }
+    ctx.fillStyle = portalGrad;
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+
+    // Animated swirling sanctuary light rings visible once doors begin opening
+    if (openProgress > 0.05) {
+      ctx.strokeStyle = `rgba(224, 247, 255, ${0.55 * openProgress})`;
+      ctx.lineWidth = 1.6;
+      for (let r = 0; r < 3; r++) {
+        const rad = 14 + ((time * 24 + r * 18) % 52);
+        ctx.beginPath();
+        ctx.arc(centerX, innerY + innerH * 0.52, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Left and right sliding stone door panels
+    const slideOffset = openProgress * (innerW / 2 + 2);
+    const halfW = innerW / 2;
+    const sealY = innerY + innerH * 0.48;
+    const pulse = 0.65 + 0.35 * Math.sin(time * 2);
+
+    // Left door leaf
+    ctx.fillStyle = '#241810';
+    ctx.fillRect(innerX - slideOffset, innerY, halfW, innerH);
     ctx.strokeStyle = PALETTE.goldDark;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(innerX - slideOffset, innerY, halfW, innerH);
+
+    // Right door leaf
+    ctx.fillRect(centerX + slideOffset, innerY, halfW, innerH);
+    ctx.strokeRect(centerX + slideOffset, innerY, halfW, innerH);
+
+    // Split glowing glyph seal attached to the two door leaves
+    ctx.strokeStyle = isUnlocked ? '#6ee7b7' : `rgba(140, 228, 255, ${0.75 * pulse})`;
+    ctx.lineWidth = 2.2;
+    // Left half of seal
+    ctx.beginPath();
+    ctx.arc(centerX - slideOffset, sealY, 22, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+    // Right half of seal
+    ctx.beginPath();
+    ctx.arc(centerX + slideOffset, sealY, 22, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Outer portal arch border
+    traceRoundedRect(ctx, innerX, innerY, innerW, innerH, 48);
+    ctx.strokeStyle = isUnlocked ? '#6ee7b7' : PALETTE.goldDark;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Center stone door seam
-    ctx.strokeStyle = 'rgba(212, 166, 74, 0.35)';
-    ctx.beginPath();
-    ctx.moveTo(centerX, innerY + 12);
-    ctx.lineTo(centerX, innerY + innerH);
-    ctx.stroke();
+    // Expanding unlock shockwave ring
+    if (unlockPulse > 0) {
+      ctx.strokeStyle = `rgba(110, 231, 183, ${unlockPulse})`;
+      ctx.lineWidth = 3 * unlockPulse;
+      ctx.beginPath();
+      ctx.arc(centerX, innerY + innerH * 0.48, 36 + (1 - unlockPulse) * 85, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-    // Pulsing arcane blue seal ring on the closed gate
-    const sealY = innerY + innerH * 0.48;
-    const pulse = 0.65 + 0.35 * Math.sin(time * 2);
-    const sealGlow = ctx.createRadialGradient(centerX, sealY, 4, centerX, sealY, 46);
-    sealGlow.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
-    sealGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = sealGlow;
-    ctx.beginPath();
-    ctx.arc(centerX, sealY, 46, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = `rgba(140, 228, 255, ${0.75 * pulse})`;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(centerX, sealY, 24, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Inner rune triangle inside seal
-    ctx.beginPath();
-    ctx.moveTo(centerX, sealY - 14);
-    ctx.lineTo(centerX + 13, sealY + 10);
-    ctx.lineTo(centerX - 13, sealY + 10);
-    ctx.closePath();
-    ctx.stroke();
-
-    drawElementLabel(ctx, centerX, FLOOR_Y + 34, 'ANCIENT GATE');
+    drawElementLabel(ctx, centerX, FLOOR_Y + 34, isUnlocked ? 'GATE UNLOCKED' : 'ANCIENT GATE');
     ctx.restore();
   }
 
@@ -1599,6 +1687,8 @@
       : { x: 845, baseY: FLOOR_Y, width: 96, height: 184, code: 'B', label: 'Vessel B', variant: 'monolith', waterLevel: vessels.right, targetLevel: 0.5 };
     const siphon = network ? network.siphon : null;
     const dripper = network ? network.dripper : null;
+    const gate = network ? network.gate : null;
+    const tolerance = network ? network.tolerance : 0.03;
     const droplets = network ? network.droplets : [];
     const splashes = network ? network.splashes : [];
     const isDripActive = network ? network.isDripActive : false;
@@ -1622,7 +1712,7 @@
     drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
 
     // 4. Draw Vessel A, Vessel B, Drip Spout, falling droplets, splashes, and chamber elements
-    drawWaterVessel(ctx, vesselA, elapsedTime);
+    drawWaterVessel(ctx, vesselA, elapsedTime, tolerance);
     drawDripSpout(ctx, dripper, elapsedTime);
     drawDroplets(ctx, droplets);
     drawSplashes(ctx, splashes);
@@ -1630,8 +1720,8 @@
     drawTiltingBeam(ctx, 335, elapsedTime);
     drawObelisk(ctx, 515, elapsedTime);
     drawFragileCrystal(ctx, 680, elapsedTime);
-    drawWaterVessel(ctx, vesselB, elapsedTime);
-    drawAncientGate(ctx, 1045, elapsedTime);
+    drawWaterVessel(ctx, vesselB, elapsedTime, tolerance);
+    drawAncientGate(ctx, 1045, gate, elapsedTime);
 
     // 5. Draw interactive hover/focus brackets, pulses, and interaction prompt
     for (let i = 0; i < INTERACTIVE_OBJECTS.length; i++) {

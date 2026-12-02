@@ -47,6 +47,7 @@
     if (event.code === 'Escape' || key === 'escape') return 'escape';
     if (event.code === 'KeyP' || key === 'p') return 'pause';
     if (event.code === 'KeyF' || key === 'f') return 'flow';
+    if (event.code === 'KeyG' || key === 'g') return 'siphon';
     return null;
   }
 
@@ -68,6 +69,7 @@
       onEscape,
       onTogglePause,
       onToggleFlow,
+      onToggleSiphon,
       onHoverChange,
       onCanvasClick,
       onAxesChange
@@ -203,6 +205,12 @@
       if (action === 'flow') {
         event.preventDefault();
         if (onToggleFlow) onToggleFlow();
+        return;
+      }
+
+      if (action === 'siphon') {
+        event.preventDefault();
+        if (onToggleSiphon) onToggleSiphon();
         return;
       }
 

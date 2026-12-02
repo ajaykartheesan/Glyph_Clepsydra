@@ -932,6 +932,50 @@ kbd {
   gap: 0.35rem;
 }
 
+.hud-water-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hud-match-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 166, 74, 0.35);
+  background: rgba(20, 14, 9, 0.78);
+  color: var(--gold-bright);
+  transition: all var(--transition-smooth);
+}
+
+.hud-match-pill.is-low {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+  background: rgba(120, 53, 15, 0.35);
+}
+
+.hud-match-pill.is-high {
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.38);
+}
+
+.hud-match-pill.is-matched {
+  border-color: rgba(52, 211, 153, 0.75);
+  color: #6ee7b7;
+  background: rgba(6, 78, 59, 0.45);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.3);
+}
+
+.target-tag {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--gold-primary);
+}
+
 .water-gauges {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -960,6 +1004,18 @@ kbd {
   overflow: hidden;
   background: rgba(12, 18, 26, 0.85);
   border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.water-target-marker {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2.5px;
+  transform: translateX(-50%);
+  background-color: var(--gold-bright);
+  box-shadow: 0 0 6px rgba(245, 214, 130, 0.85);
+  z-index: 2;
+  pointer-events: none;
 }
 
 .water-fill {
@@ -1037,6 +1093,15 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+.complete-card {
+  border-color: rgba(56, 189, 248, 0.68);
+  box-shadow: 0 0 36px rgba(56, 189, 248, 0.25), 0 24px 60px rgba(0, 0, 0, 0.86);
+}
+
+.complete-kicker {
+  color: #6ee7b7;
 }
 
 .corner-accent {
