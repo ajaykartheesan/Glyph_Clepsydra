@@ -302,6 +302,23 @@ const guideStepCrystal = document.getElementById('guide-step-crystal');
 const guideLiveHint = document.getElementById('guide-live-hint');
 
 let gameController = null;
+let audioGestureUnlocked = false;
+
+/**
+ * Unlocks saved background music playback once on the user's first click or keydown.
+ */
+function unlockAudioOnUserGesture() {
+  if (audioGestureUnlocked) {
+    return;
+  }
+  audioGestureUnlocked = true;
+  if (window.TempleAudio && typeof window.TempleAudio.markUserInteraction === 'function') {
+    window.TempleAudio.markUserInteraction();
+    if (gameState.settings.musicEnabled) {
+      window.TempleAudio.updateSettings(gameState.settings, true);
+    }
+  }
+}
 
 // Central application state
 const gameState = {
@@ -2000,15 +2017,12 @@ function handleEscapeAction() {
  * Attaches click, input, and keyboard event listeners for navigation and settings.
  */
 function bindEventListeners() {
+  // Support first-interaction music unlock via keyboard as well as pointer clicks
+  window.addEventListener('keydown', unlockAudioOnUserGesture);
+
   // Handle all navigation action buttons cleanly via delegation
   document.addEventListener('click', (event) => {
-    if (window.TempleAudio && typeof window.TempleAudio.markUserInteraction === 'function') {
-      const snap = window.TempleAudio.getStateSnapshot ? window.TempleAudio.getStateSnapshot() : null;
-      window.TempleAudio.markUserInteraction();
-      if (snap && !snap.hasUserInteracted && gameState.settings.musicEnabled) {
-        window.TempleAudio.updateSettings(gameState.settings, true);
-      }
-    }
+    unlockAudioOnUserGesture();
 
     const actionBtn = event.target.closest('[data-action]');
     if (!actionBtn) {
@@ -2636,7 +2650,8 @@ function render() {
       height: gameState.menuHeight,
       elapsedTime: gameState.elapsedTime,
       dustMotes: gameState.dustMotes,
-      particlesEnabled: gameState.settings.particlesEnabled
+      particlesEnabled: gameState.settings.particlesEnabled,
+      reducedMotion: gameState.settings.reducedMotion
     });
   }
 }
@@ -2796,7 +2811,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 17 — Full 5-Chamber Temple Campaign initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 18 — Sound Effects, Adaptive Music & Advanced Animations initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);
