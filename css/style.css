@@ -1578,6 +1578,22 @@ kbd {
   }
 }
 
+@keyframes victoryModalRise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.complete-card,
+.victory-card {
+  animation: victoryModalRise 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
@@ -1694,7 +1710,22 @@ kbd {
   }
 
   .pulse-dot,
-  .water-fill::after {
+  .water-fill::after,
+  .complete-card,
+  .victory-card {
     animation: none;
   }
+}
+
+body.reduced-motion .screen,
+body.reduced-motion .temple-btn,
+body.reduced-motion .level-card {
+  transition: none;
+}
+
+body.reduced-motion .pulse-dot,
+body.reduced-motion .water-fill::after,
+body.reduced-motion .complete-card,
+body.reduced-motion .victory-card {
+  animation: none;
 }

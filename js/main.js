@@ -171,7 +171,8 @@ const DEFAULT_SETTINGS = {
   musicVolume: 0.6,
   sfxEnabled: true,
   sfxVolume: 0.75,
-  particlesEnabled: true
+  particlesEnabled: true,
+  reducedMotion: false
 };
 
 // Canvas elements & 2D contexts
@@ -249,6 +250,7 @@ const settingsDom = {
   sfxSlider: document.getElementById('setting-sfx-volume'),
   sfxValue: document.getElementById('value-sfx-volume'),
   particlesToggle: document.getElementById('setting-particles-toggle'),
+  reducedMotionToggle: document.getElementById('setting-reduced-motion-toggle'),
   testSfxBtn: document.getElementById('btn-test-sfx'),
   resetBtn: document.getElementById('btn-reset-settings')
 };
@@ -354,6 +356,7 @@ const gameState = {
   failRevealTimer: -1,
   pointerTilt: 0,
   dustMotes: [],
+  victoryParticles: [],
   selectedObjectId: 'fragile-crystal',
   hoveredObjectId: null,
   inputAxes: { x: 0, y: 0, tilt: 0 },
@@ -363,18 +366,67 @@ const gameState = {
 };
 
 /**
+ * Resolves adaptive music track ('calm' | 'storm' | 'obelisk') from current screen/chamber.
+ */
+function updateMusicThemeForContext() {
+  if (!window.TempleAudio || typeof window.TempleAudio.setMusicTheme !== 'function') {
+    return;
+  }
+  let theme = 'calm';
+  if (gameState.activeScreen === 'gameplay') {
+    if (gameState.level === 4 || gameState.levelTheme === 'storm') {
+      theme = 'storm';
+    } else if (gameState.level === 5 || gameState.levelTheme === 'obelisk') {
+      theme = 'obelisk';
+    }
+  }
+  window.TempleAudio.setMusicTheme(theme);
+}
+
+/**
+ * Spawns lightweight gold & cyan celebration ember particles capped cleanly for performance.
+ */
+function spawnVictoryBurst(originX, originY, count = 24) {
+  if (!gameState.settings.particlesEnabled || gameState.settings.reducedMotion) {
+    return;
+  }
+  const palette = ['#f5d682', '#38bdf8', '#6ee7b7', '#e0f7ff'];
+  const maxTotal = 36;
+  const available = Math.max(0, maxTotal - gameState.victoryParticles.length);
+  const spawnCount = Math.min(count, available);
+  for (let i = 0; i < spawnCount; i++) {
+    const angle = (i / Math.max(1, spawnCount)) * Math.PI * 2 + (i % 3) * 0.2;
+    const speed = 75 + ((i * 37) % 135);
+    gameState.victoryParticles.push({
+      x: originX,
+      y: originY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 65,
+      size: 2.5 + (i % 3) * 1.1,
+      color: palette[i % palette.length],
+      age: 0,
+      life: 1.45 + (i % 4) * 0.25
+    });
+  }
+}
+
+/**
  * Loads saved user settings safely from localStorage.
  */
 function loadSettings() {
+  const base = { ...DEFAULT_SETTINGS };
   try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      base.reducedMotion = true;
+    }
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) {
-      return { ...DEFAULT_SETTINGS };
+      return base;
     }
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    return { ...base, ...parsed };
   } catch (err) {
-    return { ...DEFAULT_SETTINGS };
+    return base;
   }
 }
 
@@ -428,9 +480,15 @@ function syncSettingsUI(allowStartMusic) {
   syncToggleButton(settingsDom.musicToggle, s.musicEnabled);
   syncToggleButton(settingsDom.sfxToggle, s.sfxEnabled);
   syncToggleButton(settingsDom.particlesToggle, s.particlesEnabled);
+  syncToggleButton(settingsDom.reducedMotionToggle, Boolean(s.reducedMotion));
+
+  if (document.body && document.body.classList) {
+    document.body.classList.toggle('reduced-motion', Boolean(s.reducedMotion));
+  }
 
   if (window.TempleAudio) {
     window.TempleAudio.updateSettings(s, Boolean(allowStartMusic));
+    updateMusicThemeForContext();
   }
 }
 
@@ -709,6 +767,7 @@ function loadLevel(levelNumber, options = {}) {
   }
 
   gameState.pulses = [];
+  gameState.victoryParticles = [];
   gameState.isFailed = false;
   gameState.failureReason = '';
   gameState.lastCollision = null;
@@ -742,6 +801,7 @@ function loadLevel(levelNumber, options = {}) {
   syncAuxValveUI();
   syncStabilityUI();
   syncWindUI();
+  updateMusicThemeForContext();
 
   if (gameState.wind && chamber.stageMultipliers && chamber.stageMultipliers.length > 0) {
     gameState.wind.setStageMultiplier(chamber.stageMultipliers[0]);
@@ -1284,6 +1344,7 @@ function showFinalVictoryModal(visible, breakdown = null) {
   if (window.TempleAudio && typeof window.TempleAudio.playVictoryFanfare === 'function') {
     window.TempleAudio.playVictoryFanfare();
   }
+  spawnVictoryBurst(580, 310, 32);
 
   if (victoryReplayBtn) {
     victoryReplayBtn.focus({ preventScroll: true });
@@ -1346,6 +1407,10 @@ function showLevelCompleteModal(visible) {
     }
 
     showGameplayNotification('Level completed!', 'success', '✦', 3.5);
+    spawnVictoryBurst(1045, 360, 18);
+    if (window.TempleAudio && typeof window.TempleAudio.playLevelComplete === 'function') {
+      window.TempleAudio.playLevelComplete();
+    }
 
     const snap = gameState.clepsydra.getSnapshot();
     if (completeSummary) {
@@ -1408,9 +1473,14 @@ function triggerLevelWin() {
     duration: 0.9,
     maxRadius: 110
   });
+  spawnVictoryBurst(1045, 390, 24);
   gameState.completionRevealTimer = 1.15;
   if (window.TempleAudio) {
-    window.TempleAudio.playChime('confirm');
+    if (typeof window.TempleAudio.playGateUnlock === 'function') {
+      window.TempleAudio.playGateUnlock();
+    } else {
+      window.TempleAudio.playChime('confirm');
+    }
   }
   return true;
 }
@@ -1438,6 +1508,7 @@ function triggerGameOver(reason = 'crystal_fell') {
   }
   syncStabilityUI();
   syncWindUI();
+  updateMusicThemeForContext();
 
   if (reason === 'time_expired') {
     gameState.interactionBanner = 'Time Expired! Sanctuary sands ran out — Restart chamber to try again';
@@ -1774,6 +1845,10 @@ function setPaused(paused) {
     gameController.resetInputs();
   }
 
+  if (window.TempleAudio && typeof window.TempleAudio.setPaused === 'function') {
+    window.TempleAudio.setPaused(gameState.isPaused);
+  }
+
   syncHudDisplay();
   syncWindUI();
   syncNotificationUI();
@@ -1878,6 +1953,8 @@ function showScreen(targetKey) {
     setGuideVisible(false);
     syncContextualHintUI(gameState.lastContextualHint);
   }
+
+  updateMusicThemeForContext();
 }
 
 function isOutcomeOverlayOpen() {
@@ -1925,6 +2002,14 @@ function handleEscapeAction() {
 function bindEventListeners() {
   // Handle all navigation action buttons cleanly via delegation
   document.addEventListener('click', (event) => {
+    if (window.TempleAudio && typeof window.TempleAudio.markUserInteraction === 'function') {
+      const snap = window.TempleAudio.getStateSnapshot ? window.TempleAudio.getStateSnapshot() : null;
+      window.TempleAudio.markUserInteraction();
+      if (snap && !snap.hasUserInteracted && gameState.settings.musicEnabled) {
+        window.TempleAudio.updateSettings(gameState.settings, true);
+      }
+    }
+
     const actionBtn = event.target.closest('[data-action]');
     if (!actionBtn) {
       return;
@@ -2108,6 +2193,15 @@ function bindEventListeners() {
     });
   }
 
+  if (settingsDom.reducedMotionToggle) {
+    settingsDom.reducedMotionToggle.addEventListener('click', () => {
+      gameState.settings.reducedMotion = !gameState.settings.reducedMotion;
+      syncSettingsUI(false);
+      saveSettings();
+      if (window.TempleAudio) window.TempleAudio.playChime('select');
+    });
+  }
+
   if (settingsDom.testSfxBtn) {
     settingsDom.testSfxBtn.addEventListener('click', () => {
       if (window.TempleAudio) window.TempleAudio.playChime('confirm');
@@ -2136,8 +2230,26 @@ function bindEventListeners() {
  * Updates animation timing and visual pulse rings each frame.
  * Actual water, wind, and balancing physics remain reserved for future phases.
  */
+function updateVictoryParticles(dt) {
+  for (let i = gameState.victoryParticles.length - 1; i >= 0; i--) {
+    const p = gameState.victoryParticles[i];
+    p.age += dt;
+    if (p.age >= p.life) {
+      gameState.victoryParticles.splice(i, 1);
+    } else {
+      p.vy += 120 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+}
+
 function update(deltaTime) {
   const safeDelta = Math.min(deltaTime, 0.05);
+
+  if (!gameState.isPaused && (!gameState.settings || !gameState.settings.reducedMotion)) {
+    updateVictoryParticles(safeDelta);
+  }
 
   // Freeze all gameplay simulation, physics, water, wind, particles, and timers unless actively PLAYING
   if (
@@ -2216,6 +2328,15 @@ function update(deltaTime) {
     }
     if (simResult.splashed && window.TempleAudio) {
       window.TempleAudio.playChime('droplet');
+    }
+    if (
+      window.TempleAudio &&
+      typeof window.TempleAudio.playSiphonFlow === 'function' &&
+      gameState.clepsydra.siphon.isOpen &&
+      !gateUnlocked &&
+      Math.abs(gameState.clepsydra.siphon.flowRate) > 0.08
+    ) {
+      window.TempleAudio.playSiphonFlow(Math.abs(gameState.clepsydra.siphon.flowRate) / 12);
     }
 
     if (simResult.auxSealedNow) {

@@ -231,11 +231,21 @@
     }
     ctx.restore();
 
-    // Environment lighting: surface sunlight, underground glow, or dramatic Final Obelisk aurora
+    // Environment lighting: surface sunlight, underground glow, storm lightning-haze, or Final Obelisk aurora
     if (isUnderground) {
       drawSubterraneanVaultGlow(ctx, width, height, time);
     } else if (isObelisk) {
       drawFinalObeliskBackdropGlow(ctx, width, height, time);
+    } else if (isStorm) {
+      drawSunlightRays(ctx, width, height, time);
+      ctx.save();
+      const stormFlicker = 0.05 + 0.03 * Math.sin(time * 2.7) * Math.cos(time * 1.3);
+      const stormLight = ctx.createRadialGradient(width * 0.25, height * 0.2, 16, width * 0.35, height * 0.35, Math.max(width, height) * 0.65);
+      stormLight.addColorStop(0, `rgba(245, 190, 100, ${stormFlicker})`);
+      stormLight.addColorStop(1, 'rgba(20, 10, 4, 0)');
+      ctx.fillStyle = stormLight;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
     } else {
       drawSunlightRays(ctx, width, height, time);
     }
@@ -356,6 +366,18 @@
     ctx.lineTo(cx - 18, cy - 92);
     ctx.closePath();
     ctx.stroke();
+
+    // Ascending celestial energy wisps in the Final Obelisk sanctum
+    for (let w = 0; w < 6; w++) {
+      const progress = ((time * 0.28 + w * 0.17) % 1 + 1) % 1;
+      const wx = cx + Math.sin(time * 1.4 + w * 1.2) * (54 + w * 10);
+      const wy = cy + 90 - progress * 210;
+      const wAlpha = Math.sin(progress * Math.PI) * (gateUnlocked ? 0.85 : 0.45);
+      ctx.fillStyle = w % 2 === 0 ? `rgba(140, 228, 255, ${wAlpha})` : `rgba(245, 214, 130, ${wAlpha})`;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 2.2 + (w % 2) * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
@@ -616,7 +638,7 @@
     ctx.lineWidth = isFlowing ? 4 : 2.6;
     ctx.stroke();
 
-    // Animated directional cyan water dashes when siphon is actively transferring
+    // Animated directional cyan water dashes + beads when siphon is actively transferring
     if (isFlowing) {
       ctx.strokeStyle = 'rgba(224, 247, 255, 0.92)';
       ctx.lineWidth = 2.4;
@@ -624,6 +646,37 @@
       ctx.lineDashOffset = -(siphon ? siphon.flowPhase : 0);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Moving cyan flow beads following the exact pipe segment geometry
+      const segLens = [];
+      let totalLen = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        const dx = points[i + 1].x - points[i].x;
+        const dy = points[i + 1].y - points[i].y;
+        const len = Math.hypot(dx, dy);
+        segLens.push(len);
+        totalLen += len;
+      }
+      if (totalLen > 1) {
+        const dirSign = flowRate >= 0 ? 1 : -1;
+        const baseTravel = ((time * 145 * dirSign) % totalLen + totalLen) % totalLen;
+        ctx.fillStyle = '#e0f7ff';
+        for (let b = 0; b < 5; b++) {
+          let dist = (baseTravel + (b * totalLen) / 5) % totalLen;
+          for (let s = 0; s < segLens.length; s++) {
+            if (dist <= segLens[s]) {
+              const t = segLens[s] > 0 ? dist / segLens[s] : 0;
+              const bx = points[s].x + (points[s + 1].x - points[s].x) * t;
+              const by = points[s].y + (points[s + 1].y - points[s].y) * t;
+              ctx.beginPath();
+              ctx.arc(bx, by, 3.1, 0, Math.PI * 2);
+              ctx.fill();
+              break;
+            }
+            dist -= segLens[s];
+          }
+        }
+      }
     }
     ctx.restore();
 
@@ -951,11 +1004,12 @@
     const waterH = usableH * fillRatio;
     const waterTopY = winY + winH - 4 - waterH;
     const wavePhaseOffset = isVariantA ? 0.4 : 2.5;
-    const waveAmp = 2.6 + (vessel.surfaceAgitation || 0) * 2.2;
+    const waveAmp = 2.6 + (vessel.surfaceAgitation || 0) * 2.4;
+    const waveFreq = isVariantA ? 2.5 : 2.1;
 
-    // Glowing cyan/blue water body
+    // Glowing cyan/blue water body with dual-harmonic wave motion
     const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, winY + winH);
-    waterGrad.addColorStop(0, '#9be7ff');
+    waterGrad.addColorStop(0, matchState === 'matched' ? '#b7f7e0' : '#9be7ff');
     waterGrad.addColorStop(0.18, '#38bdf8');
     waterGrad.addColorStop(0.7, '#0284c7');
     waterGrad.addColorStop(1, '#07486b');
@@ -965,7 +1019,9 @@
     ctx.moveTo(winX, winY + winH);
     ctx.lineTo(winX, waterTopY);
     for (let dx = 0; dx <= winW; dx += 5) {
-      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * waveAmp;
+      const wave =
+        Math.sin(time * waveFreq + dx * 0.1 + wavePhaseOffset) * waveAmp +
+        Math.cos(time * 3.8 - dx * 0.14 + wavePhaseOffset) * (waveAmp * 0.32);
       ctx.lineTo(winX + dx, waterTopY + wave);
     }
     ctx.lineTo(winX + winW, winY + winH);
@@ -973,18 +1029,32 @@
     ctx.fill();
 
     // Bright distinguishable surface meniscus highlight
-    ctx.strokeStyle = '#e0f7ff';
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = PALETTE.blueCore;
-    ctx.shadowBlur = 8;
+    ctx.strokeStyle = matchState === 'matched' ? '#d1fae5' : '#e0f7ff';
+    ctx.lineWidth = matchState === 'matched' ? 2.6 : 2.2;
+    ctx.shadowColor = matchState === 'matched' ? '#34d399' : PALETTE.blueCore;
+    ctx.shadowBlur = matchState === 'matched' ? 12 : 8;
     ctx.beginPath();
     for (let dx = 0; dx <= winW; dx += 5) {
-      const wave = Math.sin(time * (isVariantA ? 2.5 : 2.1) + dx * 0.1 + wavePhaseOffset) * waveAmp;
+      const wave =
+        Math.sin(time * waveFreq + dx * 0.1 + wavePhaseOffset) * waveAmp +
+        Math.cos(time * 3.8 - dx * 0.14 + wavePhaseOffset) * (waveAmp * 0.32);
       if (dx === 0) ctx.moveTo(winX + dx, waterTopY + wave);
       else ctx.lineTo(winX + dx, waterTopY + wave);
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
+
+    // Harmonic match shimmer sparkles across target zone when vessel water matches
+    if (matchState === 'matched') {
+      ctx.fillStyle = 'rgba(209, 250, 229, 0.85)';
+      for (let sp = 0; sp < 3; sp++) {
+        const sx = winX + 12 + ((sp * 19 + time * 16) % Math.max(20, winW - 24));
+        const sy = waterTopY + 3 + Math.sin(time * 4 + sp * 2) * 3;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Subtle rising idle bubbles inside the glowing fluid
     ctx.fillStyle = 'rgba(224, 247, 255, 0.65)';
@@ -1131,6 +1201,10 @@
     ctx.closePath();
     ctx.fill();
 
+    // Subtle crystal micro-rotation & glowing specular light sweep
+    const subtleRot = isShattered ? 0 : Math.sin(time * 1.45) * 0.042;
+    ctx.rotate(subtleRot);
+
     // Main faceted spire
     const crysGrad = ctx.createLinearGradient(-16, -46, 16, 36);
     crysGrad.addColorStop(0, isShattered ? '#fee2e2' : '#e0f7ff');
@@ -1138,7 +1212,7 @@
     crysGrad.addColorStop(1, isShattered ? '#7f1d1d' : '#0369a1');
     ctx.fillStyle = crysGrad;
     ctx.shadowColor = isDanger ? '#f87171' : PALETTE.blueCore;
-    ctx.shadowBlur = isDanger ? 18 : 14;
+    ctx.shadowBlur = isDanger ? 18 : 16;
     ctx.beginPath();
     ctx.moveTo(0, -46);
     ctx.lineTo(18, -14);
@@ -1149,6 +1223,19 @@
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    // Animated diagonal facet reflection sheen across the crystal prism
+    if (!isShattered) {
+      const sheenShift = Math.sin(time * 2.1) * 10;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(-6 + sheenShift * 0.3, -34);
+      ctx.lineTo(4 + sheenShift * 0.3, -24);
+      ctx.lineTo(-2 + sheenShift * 0.3, 18);
+      ctx.lineTo(-10 + sheenShift * 0.3, 10);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Bright facet ridges & fragility fractures
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
@@ -1322,6 +1409,13 @@
 
       ctx.save();
       ctx.translate(anchor.x, anchor.y);
+
+      // Soft glowing reflection pool projected onto beam cradle directly beneath crystal
+      const poolColor = isDanger ? 'rgba(248, 113, 113, 0.32)' : isWarning ? 'rgba(252, 211, 77, 0.28)' : 'rgba(56, 189, 248, 0.34)';
+      ctx.fillStyle = poolColor;
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 24, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
 
       // Antique-gold & sandstone contact cradle (firmly touching beam surface)
       ctx.fillStyle = PALETTE.sandDark;
@@ -1556,8 +1650,23 @@
     ctx.fillStyle = portalGrad;
     ctx.fillRect(innerX, innerY, innerW, innerH);
 
-    // Animated swirling sanctuary light rings visible once doors begin opening
+    // Animated swirling sanctuary light rings + radial portal rays visible once doors begin opening
     if (openProgress > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(224, 247, 255, ${0.42 * openProgress})`;
+      ctx.lineWidth = 2;
+      for (let ray = 0; ray < 4; ray++) {
+        const ang = (ray / 4) * Math.PI * 2 + time * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(centerX, innerY + innerH * 0.52);
+        ctx.lineTo(
+          centerX + Math.cos(ang) * innerW * 0.55 * openProgress,
+          innerY + innerH * 0.52 + Math.sin(ang) * innerH * 0.42 * openProgress
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+
       ctx.strokeStyle = `rgba(224, 247, 255, ${0.55 * openProgress})`;
       ctx.lineWidth = 1.6;
       for (let r = 0; r < 3; r++) {
@@ -1585,6 +1694,15 @@
     ctx.fillRect(centerX + slideOffset, innerY, halfW, innerH);
     ctx.strokeRect(centerX + slideOffset, innerY, halfW, innerH);
 
+    // Etched mechanical rune bars glowing along door leaves
+    const runeColor = isUnlocked ? '#6ee7b7' : `rgba(56, 189, 248, ${0.45 * pulse})`;
+    ctx.fillStyle = runeColor;
+    for (let rk = 0; rk < 3; rk++) {
+      const ry = innerY + 34 + rk * 42;
+      ctx.fillRect(innerX - slideOffset + 12, ry, Math.max(4, halfW - 24), 3);
+      ctx.fillRect(centerX + slideOffset + 12, ry, Math.max(4, halfW - 24), 3);
+    }
+
     // Split glowing glyph seal attached to the two door leaves
     ctx.strokeStyle = isUnlocked ? '#6ee7b7' : `rgba(140, 228, 255, ${0.75 * pulse})`;
     ctx.lineWidth = 2.2;
@@ -1598,6 +1716,12 @@
     ctx.stroke();
 
     ctx.restore();
+
+    // Mechanical bronze locking latches on side jambs retracting smoothly when gate opens
+    const latchShift = openProgress * 16;
+    ctx.fillStyle = isUnlocked ? '#6ee7b7' : PALETTE.goldBright;
+    ctx.fillRect(leftX + 4 - latchShift, innerY + innerH * 0.38, 16, 10);
+    ctx.fillRect(leftX + gateW - 20 + latchShift, innerY + innerH * 0.38, 16, 10);
 
     // Outer portal arch border
     traceRoundedRect(ctx, innerX, innerY, innerW, innerH, 48);
@@ -1623,10 +1747,11 @@
    * featuring rotating antique-gold glyph rings, columns, and ambient motes.
    */
   function renderMenuBackdrop(ctx, options) {
-    const { width, height, elapsedTime, dustMotes, particlesEnabled } = options;
+    const { width, height, elapsedTime, dustMotes, particlesEnabled, reducedMotion } = options;
+    const animTime = reducedMotion ? elapsedTime * 0.2 : elapsedTime;
 
     // 1. Reuse the sandstone chamber backdrop
-    drawTempleBackdrop(ctx, width, height, elapsedTime);
+    drawTempleBackdrop(ctx, width, height, animTime);
 
     // 2. Draw distant temple arch silhouettes on left and right
     const pillarW = Math.max(36, Math.min(72, width * 0.06));
@@ -1663,7 +1788,7 @@
     const baseRadius = Math.min(width, height) * 0.36;
 
     ctx.translate(cx, cy);
-    ctx.rotate(elapsedTime * 0.06);
+    ctx.rotate(animTime * 0.06);
     ctx.strokeStyle = 'rgba(212, 166, 74, 0.16)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1682,7 +1807,7 @@
     }
 
     // Counter-rotating inner arcane blue rune ring
-    ctx.rotate(-elapsedTime * 0.14);
+    ctx.rotate(-animTime * 0.14);
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
     ctx.setLineDash([10, 8]);
     ctx.beginPath();
@@ -1691,9 +1816,9 @@
     ctx.setLineDash([]);
     ctx.restore();
 
-    // 4. Floating dust motes and arcane sparks (respects Settings toggle)
-    if (particlesEnabled !== false) {
-      drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
+    // 4. Floating dust motes and arcane sparks (respects Settings & Reduced Motion toggle)
+    if (particlesEnabled !== false && !reducedMotion) {
+      drawDustMotes(ctx, dustMotes, width, height, animTime);
     }
   }
 
@@ -1958,11 +2083,17 @@
       const progress = s.age / s.duration;
       const alpha = Math.max(0, 1 - progress);
 
-      // Expanding surface ripple ellipse
+      // Expanding dual surface ripple ellipses
       ctx.strokeStyle = `rgba(224, 247, 255, ${alpha * 0.9})`;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.ellipse(s.x, s.y, 6 + progress * 22, 2 + progress * 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(155, 231, 255, ${alpha * 0.55})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, 3 + progress * 30, 1.5 + progress * 5.2, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Arcing splash micro-drops
@@ -2042,13 +2173,16 @@
     ctx.save();
     const { particles, strength, direction, phase, mode } = windSnap;
     const isSubterranean = mode === 'subterranean';
+    const isStorm = mode === 'storm';
     const isGust = phase === 'gust';
 
-    // Subtle haze sweep during active gusts (cool slate mist underground vs warm sand haze above)
+    // Subtle haze sweep during active gusts (cool mist underground, thick ochre veil during storm gusts)
     if (isGust && strength > 0.35) {
       ctx.fillStyle = isSubterranean
         ? `rgba(56, 189, 248, ${(strength - 0.35) * 0.06})`
-        : `rgba(212, 166, 74, ${(strength - 0.35) * 0.09})`;
+        : isStorm
+          ? `rgba(217, 150, 62, ${(strength - 0.35) * 0.13})`
+          : `rgba(212, 166, 74, ${(strength - 0.35) * 0.09})`;
       ctx.fillRect(20, 62, STAGE_WIDTH - 40, FLOOR_Y - 62);
     }
 
@@ -2094,6 +2228,26 @@
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  /**
+   * Draws celebratory gold & cyan ember sparks bursting from the unlocked gate / Final Obelisk.
+   */
+  function drawVictoryParticles(ctx, particles) {
+    if (!particles || particles.length === 0) {
+      return;
+    }
+    ctx.save();
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const lifeRatio = Math.max(0, 1 - p.age / Math.max(0.1, p.life));
+      ctx.globalAlpha = lifeRatio * 0.92;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * lifeRatio), 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2162,11 +2316,14 @@
       (state.level === 3 ? 'underground' : state.level === 4 ? 'storm' : state.level === 5 ? 'obelisk' : 'surface');
     const isUnderground = theme === 'underground';
     const isObelisk = theme === 'obelisk';
+    const reducedMotion = Boolean(settings && settings.reducedMotion);
+    const particlesAllowed = (!settings || settings.particlesEnabled !== false) && !reducedMotion;
+    const animTime = reducedMotion ? elapsedTime * 0.2 : elapsedTime;
 
     // 1. Draw full-bleed sandstone / themed backdrop and floating dust motes
-    drawTempleBackdrop(ctx, width, height, elapsedTime, theme);
-    if (!settings || settings.particlesEnabled !== false) {
-      drawDustMotes(ctx, dustMotes, width, height, elapsedTime);
+    drawTempleBackdrop(ctx, width, height, animTime, theme);
+    if (particlesAllowed) {
+      drawDustMotes(ctx, dustMotes, width, height, animTime);
     }
 
     // 2. Fit the 1200x640 virtual temple stage cleanly inside the canvas
@@ -2179,13 +2336,13 @@
     ctx.scale(scale, scale);
 
     // 3. Draw temple architecture, stone floor, siphon connection, and themed chamber accents
-    drawChamberArchitecture(ctx, siphon, isDripActive, elapsedTime);
+    drawChamberArchitecture(ctx, siphon, isDripActive, animTime);
     if (isUnderground || (network && network.hasThirdReservoir)) {
       drawUndergroundForgottenDetails(
         ctx,
         network ? network.auxConduit : null,
         Boolean(network && network.auxSealed),
-        elapsedTime
+        animTime
       );
     }
     if (isObelisk) {
@@ -2193,27 +2350,32 @@
         ctx,
         network ? network.stages : null,
         Boolean(gate && gate.isUnlocked),
-        elapsedTime
+        animTime
       );
     }
     drawTempleErosion(ctx, windSnap);
 
     // 4. Draw Vessel A, Obelisk, optional Cistern C, Tilting Beam + Crystal, Vessel B, and Ancient Gate
-    drawWaterVessel(ctx, vesselA, elapsedTime, tolerance);
-    drawDripSpout(ctx, dripper, elapsedTime);
+    drawWaterVessel(ctx, vesselA, animTime, tolerance);
+    drawDripSpout(ctx, dripper, animTime);
     drawDroplets(ctx, droplets);
     drawSplashes(ctx, splashes);
 
-    drawObelisk(ctx, 315, elapsedTime);
+    drawObelisk(ctx, 315, animTime);
     if (network && network.hasThirdReservoir && network.vesselC) {
-      drawWaterVessel(ctx, network.vesselC, elapsedTime, tolerance);
+      drawWaterVessel(ctx, network.vesselC, animTime, tolerance);
     }
-    drawBalanceAssembly(ctx, balanceSnap, elapsedTime);
-    drawWaterVessel(ctx, vesselB, elapsedTime, tolerance);
-    drawAncientGate(ctx, 1045, gate, elapsedTime);
+    drawBalanceAssembly(ctx, balanceSnap, animTime);
+    drawWaterVessel(ctx, vesselB, animTime, tolerance);
+    drawAncientGate(ctx, 1045, gate, animTime);
 
-    // 5. Draw desert wind / cavern draft particles across the chamber
-    drawSandParticles(ctx, windSnap);
+    // 5. Draw desert wind / cavern draft & victory celebration particles across the chamber
+    if (particlesAllowed || (windSnap && windSnap.enabled)) {
+      drawSandParticles(ctx, windSnap);
+    }
+    if (particlesAllowed && state.victoryParticles && state.victoryParticles.length > 0) {
+      drawVictoryParticles(ctx, state.victoryParticles);
+    }
 
     // 6. Draw interactive hover/focus brackets, pulses, and interaction prompt
     const activeObjects =
@@ -2238,7 +2400,7 @@
       const isSelected = obj.id === selectedObjectId;
       const isHovered = obj.id === hoveredObjectId;
       if (isSelected || isHovered) {
-        drawObjectHighlight(ctx, obj, isSelected, isHovered, inputAxes, elapsedTime);
+        drawObjectHighlight(ctx, obj, isSelected, isHovered, inputAxes, animTime);
       }
     }
 
@@ -2246,7 +2408,7 @@
     drawInteractionBanner(ctx, interactionBanner);
 
     // 6. Foreground framing & subtle floor sand haze
-    drawForegroundDepthTrim(ctx, elapsedTime);
+    drawForegroundDepthTrim(ctx, animTime);
 
     ctx.restore();
   }
