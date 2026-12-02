@@ -904,6 +904,103 @@
    * 2. Draws the Tilting Balance Beam on a carved fulcrum pedestal.
    */
   /**
+   * Draws the faceted glowing cyan crystal cluster (shared by seated & falling states).
+   */
+  function drawCrystalCluster(ctx, offsetX, offsetY, isWarning, isDanger, time, isShattered) {
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+
+    const auraColor = isDanger
+      ? `rgba(248, 113, 113, ${0.32 + 0.2 * Math.sin(time * 9)})`
+      : isWarning
+        ? 'rgba(252, 211, 77, 0.3)'
+        : 'rgba(56, 189, 248, 0.34)';
+    const aura = ctx.createRadialGradient(0, -4, 4, 0, -4, 68);
+    aura.addColorStop(0, auraColor);
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -4, 68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flanking secondary shards
+    ctx.fillStyle = isShattered ? 'rgba(248, 113, 113, 0.65)' : 'rgba(14, 165, 233, 0.8)';
+    ctx.beginPath();
+    ctx.moveTo(-20, 20);
+    ctx.lineTo(-26, -6);
+    ctx.lineTo(-14, -20);
+    ctx.lineTo(-8, 18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = isShattered ? 'rgba(252, 165, 165, 0.65)' : 'rgba(56, 189, 248, 0.78)';
+    ctx.beginPath();
+    ctx.moveTo(8, 18);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(26, -4);
+    ctx.lineTo(18, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Main faceted spire
+    const crysGrad = ctx.createLinearGradient(-16, -46, 16, 36);
+    crysGrad.addColorStop(0, isShattered ? '#fee2e2' : '#e0f7ff');
+    crysGrad.addColorStop(0.45, isShattered ? '#f87171' : '#38bdf8');
+    crysGrad.addColorStop(1, isShattered ? '#7f1d1d' : '#0369a1');
+    ctx.fillStyle = crysGrad;
+    ctx.shadowColor = isDanger ? '#f87171' : PALETTE.blueCore;
+    ctx.shadowBlur = isDanger ? 18 : 14;
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.lineTo(18, -14);
+    ctx.lineTo(13, 26);
+    ctx.lineTo(0, 36);
+    ctx.lineTo(-13, 26);
+    ctx.lineTo(-18, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Bright facet ridges & fragility fractures
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.lineTo(0, 36);
+    ctx.moveTo(-18, -14);
+    ctx.lineTo(18, -14);
+    ctx.stroke();
+
+    ctx.strokeStyle = isDanger ? 'rgba(254, 202, 202, 0.92)' : 'rgba(7, 45, 68, 0.78)';
+    ctx.lineWidth = isShattered ? 2.1 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8, -8);
+    ctx.lineTo(2, 3);
+    ctx.lineTo(-5, 14);
+    ctx.moveTo(3, -18);
+    ctx.lineTo(11, -6);
+    ctx.stroke();
+
+    if (!isShattered) {
+      for (let s = 0; s < 3; s++) {
+        const ang = time * 1.6 + s * ((Math.PI * 2) / 3);
+        const sx = Math.cos(ang) * 32;
+        const sy = Math.sin(ang) * 11 - 6;
+        ctx.fillStyle = isDanger ? '#fca5a5' : PALETTE.blueBright;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 4);
+        ctx.lineTo(sx + 3.5, sy);
+        ctx.lineTo(sx, sy + 4);
+        ctx.lineTo(sx - 3.5, sy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /**
    * 2. Draws the Tilting Stone Balance Beam, Central Fulcrum, Tilt-Limit Arc,
    * and the Fragile Crystal Payload seated directly along the beam.
    */
@@ -926,8 +1023,8 @@
     const pivotY = beam.pivotY;
     const beamLen = beam.length;
     const beamH = beam.thickness;
-    const isWarning = stability.level === 'unstable';
-    const isDanger = stability.level === 'danger';
+    const isWarning = stability.level === 'warning' || stability.level === 'unstable';
+    const isDanger = stability.level === 'critical' || stability.level === 'danger';
 
     // 1. Subtle curved tilt-limit gauge arc behind the pivot
     const arcRadius = beamLen * 0.48;
@@ -1026,122 +1123,44 @@
     traceRoundedRect(ctx, beamLen / 2 - 10, -beamH / 2 - 4, 14, beamH + 8, 4);
     ctx.fill();
 
-    // 4. Crystal Payload seated directly on top of the beam at its configured position
-    const anchor = crystal.getLocalAnchor();
-    const floatOffset = Math.sin(crystal.floatPhase) * crystal.floatAmplitude;
+    // 4. Crystal Payload seated directly on top of the beam (unless fallen off)
+    if (!crystal.hasFallen) {
+      const anchor = crystal.getLocalAnchor();
+      const floatOffset = Math.sin(crystal.floatPhase) * crystal.floatAmplitude;
+      const vibAmp = isDanger ? 2.5 : isWarning ? 1.1 : 0;
+      const jitterX = vibAmp > 0 ? Math.sin(time * 48) * vibAmp : 0;
+      const jitterY = vibAmp > 0 ? Math.cos(time * 39) * vibAmp * 0.6 : 0;
 
-    ctx.save();
-    ctx.translate(anchor.x, anchor.y);
+      ctx.save();
+      ctx.translate(anchor.x, anchor.y);
 
-    // Antique-gold & sandstone contact cradle (firmly touching beam surface)
-    ctx.fillStyle = PALETTE.sandDark;
-    ctx.fillRect(-24, -8, 48, 8);
-    ctx.fillStyle = PALETTE.goldMid;
-    ctx.fillRect(-26, -11, 52, 4);
-    // Gold claw prongs cradling the crystal base
-    ctx.strokeStyle = PALETTE.goldBright;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-20, -11);
-    ctx.lineTo(-26, -24);
-    ctx.moveTo(20, -11);
-    ctx.lineTo(26, -24);
-    ctx.stroke();
-
-    // Crystal aura (shifts color softly when unstable or in danger)
-    const auraColor = isDanger
-      ? `rgba(248, 113, 113, ${0.32 + 0.2 * Math.sin(time * 9)})`
-      : isWarning
-        ? 'rgba(252, 211, 77, 0.3)'
-        : 'rgba(56, 189, 248, 0.34)';
-    const aura = ctx.createRadialGradient(0, -48 + floatOffset, 4, 0, -48 + floatOffset, 68);
-    aura.addColorStop(0, auraColor);
-    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(0, -48 + floatOffset, 68, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Levitating fragile crystal cluster inside cradle
-    ctx.save();
-    ctx.translate(0, -44 + floatOffset);
-
-    // Flanking secondary shards
-    ctx.fillStyle = 'rgba(14, 165, 233, 0.8)';
-    ctx.beginPath();
-    ctx.moveTo(-20, 20);
-    ctx.lineTo(-26, -6);
-    ctx.lineTo(-14, -20);
-    ctx.lineTo(-8, 18);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
-    ctx.beginPath();
-    ctx.moveTo(8, 18);
-    ctx.lineTo(14, -18);
-    ctx.lineTo(26, -4);
-    ctx.lineTo(18, 22);
-    ctx.closePath();
-    ctx.fill();
-
-    // Main faceted cyan crystal spire
-    const crysGrad = ctx.createLinearGradient(-16, -46, 16, 36);
-    crysGrad.addColorStop(0, '#e0f7ff');
-    crysGrad.addColorStop(0.45, '#38bdf8');
-    crysGrad.addColorStop(1, '#0369a1');
-    ctx.fillStyle = crysGrad;
-    ctx.shadowColor = isDanger ? '#f87171' : PALETTE.blueCore;
-    ctx.shadowBlur = isDanger ? 18 : 14;
-    ctx.beginPath();
-    ctx.moveTo(0, -46);
-    ctx.lineTo(18, -14);
-    ctx.lineTo(13, 26);
-    ctx.lineTo(0, 36);
-    ctx.lineTo(-13, 26);
-    ctx.lineTo(-18, -14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Bright facet ridges & hairline fragility fractures
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -46);
-    ctx.lineTo(0, 36);
-    ctx.moveTo(-18, -14);
-    ctx.lineTo(18, -14);
-    ctx.stroke();
-
-    ctx.strokeStyle = isDanger ? 'rgba(254, 202, 202, 0.9)' : 'rgba(7, 45, 68, 0.78)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-8, -8);
-    ctx.lineTo(2, 3);
-    ctx.lineTo(-5, 14);
-    ctx.moveTo(3, -18);
-    ctx.lineTo(11, -6);
-    ctx.stroke();
-
-    // Orbiting tiny crystal sparkles
-    for (let s = 0; s < 3; s++) {
-      const ang = time * 1.6 + s * ((Math.PI * 2) / 3);
-      const sx = Math.cos(ang) * 32;
-      const sy = Math.sin(ang) * 11 - 6;
-      ctx.fillStyle = isDanger ? '#fca5a5' : PALETTE.blueBright;
+      // Antique-gold & sandstone contact cradle (firmly touching beam surface)
+      ctx.fillStyle = PALETTE.sandDark;
+      ctx.fillRect(-24, -8, 48, 8);
+      ctx.fillStyle = PALETTE.goldMid;
+      ctx.fillRect(-26, -11, 52, 4);
+      ctx.strokeStyle = PALETTE.goldBright;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(sx, sy - 4);
-      ctx.lineTo(sx + 3.5, sy);
-      ctx.lineTo(sx, sy + 4);
-      ctx.lineTo(sx - 3.5, sy);
-      ctx.closePath();
-      ctx.fill();
-    }
+      ctx.moveTo(-20, -11);
+      ctx.lineTo(-26, -24);
+      ctx.moveTo(20, -11);
+      ctx.lineTo(26, -24);
+      ctx.stroke();
 
-    ctx.restore(); // end floating crystal spire
-    ctx.restore(); // end crystal anchor
+      drawCrystalCluster(ctx, jitterX, -44 + floatOffset + jitterY, isWarning, isDanger, time, false);
+      ctx.restore(); // end crystal anchor
+    }
     ctx.restore(); // end rotated beam
+
+    // If fallen off beam edge, render crystal free-falling / shattered in world space
+    if (crystal.hasFallen) {
+      ctx.save();
+      ctx.translate(crystal.fallX, crystal.fallY);
+      ctx.rotate(crystal.fallAngle);
+      drawCrystalCluster(ctx, 0, -24, false, true, time, Boolean(crystal.hitFloor));
+      ctx.restore();
+    }
 
     // 5. Center pivot ring & glowing arcane fulcrum jewel (drawn above beam seam)
     ctx.fillStyle = PALETTE.goldMid;

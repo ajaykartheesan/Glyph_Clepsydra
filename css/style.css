@@ -874,8 +874,8 @@ kbd {
 /* HUD Bar */
 .hud-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(125px, 1fr)) minmax(240px, 1.85fr);
-  gap: 0.7rem;
+  grid-template-columns: repeat(3, minmax(98px, 0.78fr)) minmax(215px, 1.45fr) minmax(175px, 1.15fr);
+  gap: 0.65rem;
   padding: 0.6rem 1.35rem;
   background: linear-gradient(180deg, rgba(40, 28, 18, 0.96) 0%, rgba(25, 18, 12, 0.98) 100%);
   border-bottom: 1px solid rgba(212, 166, 74, 0.25);
@@ -928,8 +928,30 @@ kbd {
   color: var(--sand-text);
 }
 
-.hud-card-water {
+.hud-card-water,
+.hud-card-stability {
   gap: 0.35rem;
+}
+
+.stability-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 90ms linear, background 200ms ease;
+}
+
+.stability-fill.is-stable {
+  background: linear-gradient(90deg, #10b981 0%, #34d399 55%, #6ee7b7 100%);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+}
+
+.stability-fill.is-warning {
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 55%, #fcd34d 100%);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+}
+
+.stability-fill.is-critical {
+  background: linear-gradient(90deg, #b91c1c 0%, #ef4444 55%, #fca5a5 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
 }
 
 .hud-water-header {
@@ -1104,6 +1126,15 @@ kbd {
   color: #6ee7b7;
 }
 
+.fail-card {
+  border-color: rgba(248, 113, 113, 0.72);
+  box-shadow: 0 0 36px rgba(239, 68, 68, 0.28), 0 24px 60px rgba(0, 0, 0, 0.88);
+}
+
+.fail-kicker {
+  color: #fca5a5;
+}
+
 .corner-accent {
   position: absolute;
   width: 22px;
@@ -1185,7 +1216,7 @@ kbd {
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
-@media (max-width: 960px) {
+@media (max-width: 1060px) {
   .hud-bar {
     grid-template-columns: repeat(3, 1fr);
     padding: 0.55rem 1rem;
@@ -1193,7 +1224,11 @@ kbd {
   }
 
   .hud-card-water {
-    grid-column: 1 / -1;
+    grid-column: span 2;
+  }
+
+  .hud-card-stability {
+    grid-column: span 1;
   }
 
   .chamber-pill {
@@ -1204,6 +1239,13 @@ kbd {
   .game-footer {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .hud-card-water,
+  .hud-card-stability {
+    grid-column: 1 / -1;
   }
 }
 

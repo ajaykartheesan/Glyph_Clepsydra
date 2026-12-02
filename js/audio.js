@@ -135,7 +135,9 @@
         droplet: { startFreq: 720, endFreq: 1040, duration: 0.055 },
         select: { startFreq: 587.33, endFreq: 783.99, duration: 0.12 },
         confirm: { startFreq: 440, endFreq: 880, duration: 0.18 },
-        back: { startFreq: 480, endFreq: 330, duration: 0.11 }
+        back: { startFreq: 480, endFreq: 330, duration: 0.11 },
+        warning: { startFreq: 620, endFreq: 460, duration: 0.16 },
+        shatter: { startFreq: 540, endFreq: 140, duration: 0.34 }
       };
 
       const tone = presets[kind] || presets.click;

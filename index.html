@@ -494,6 +494,23 @@
               </div>
             </div>
           </div>
+
+          <!-- Crystal Stability Meter -->
+          <div class="hud-card hud-card-stability">
+            <div class="hud-water-header">
+              <span class="hud-label">Crystal Stability</span>
+              <span id="hud-stability-state" class="hud-match-pill is-matched">STABLE</span>
+            </div>
+            <div class="water-gauge">
+              <div class="water-gauge-meta">
+                <span id="hud-beam-angle">Tilt: 0.0°</span>
+                <span id="hud-stability-value">100%</span>
+              </div>
+              <div id="hud-stability-track" class="water-track stability-track" role="progressbar" aria-label="Crystal stability" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div id="hud-stability-fill" class="stability-fill is-stable" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- Central Gameplay Canvas Area -->
@@ -555,6 +572,28 @@
                 <button type="button" id="btn-complete-restart" class="temple-btn" data-action="restart-chamber">
                   <span class="btn-icon" aria-hidden="true">↺</span>
                   <span class="btn-text">REPLAY CHAMBER</span>
+                </button>
+                <button type="button" class="temple-btn temple-btn-subtle" data-action="back-menu">
+                  <span class="btn-icon" aria-hidden="true">←</span>
+                  <span class="btn-text">MAIN MENU</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Crystal-Fall Failure Overlay -->
+          <div id="crystal-fail-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="fail-title" hidden>
+            <div class="pause-card fail-card">
+              <span class="subscreen-kicker fail-kicker">BALANCE LOST</span>
+              <h2 id="fail-title" class="subscreen-title">CRYSTAL SHATTERED!</h2>
+              <p class="pause-subtitle">
+                The fragile crystal slid off the tilting beam. Restart the chamber and counter-balance with <kbd>Q</kbd> / <kbd>E</kbd>.
+              </p>
+
+              <div class="pause-actions">
+                <button type="button" id="btn-fail-restart" class="temple-btn temple-btn-primary" data-action="restart-chamber">
+                  <span class="btn-icon" aria-hidden="true">↺</span>
+                  <span class="btn-text">RESTART CHAMBER</span>
                 </button>
                 <button type="button" class="temple-btn temple-btn-subtle" data-action="back-menu">
                   <span class="btn-icon" aria-hidden="true">←</span>

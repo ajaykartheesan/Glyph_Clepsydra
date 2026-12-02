@@ -59,7 +59,12 @@ const hudElements = {
   waterRightTrack: document.getElementById('hud-water-right-track'),
   waterRightTarget: document.getElementById('hud-water-right-target'),
   waterRightMarker: document.getElementById('hud-water-right-marker'),
-  matchStatus: document.getElementById('hud-match-status')
+  matchStatus: document.getElementById('hud-match-status'),
+  stabilityState: document.getElementById('hud-stability-state'),
+  stabilityFill: document.getElementById('hud-stability-fill'),
+  stabilityValue: document.getElementById('hud-stability-value'),
+  stabilityTrack: document.getElementById('hud-stability-track'),
+  beamAngle: document.getElementById('hud-beam-angle')
 };
 
 // Settings DOM controls
@@ -88,6 +93,8 @@ const dripStatusPill = document.getElementById('hud-drip-pill');
 const levelCompleteOverlay = document.getElementById('level-complete-overlay');
 const completeSummary = document.getElementById('complete-summary');
 const nextChamberBtn = document.getElementById('btn-next-chamber');
+const crystalFailOverlay = document.getElementById('crystal-fail-overlay');
+const failRestartBtn = document.getElementById('btn-fail-restart');
 
 let gameController = null;
 
@@ -113,7 +120,11 @@ const gameState = {
   },
   clepsydra: null,
   balance: null,
+  isFailed: false,
+  lastStabilityLevel: 'stable',
   completionRevealTimer: -1,
+  failRevealTimer: -1,
+  pointerTilt: 0,
   dustMotes: [],
   selectedObjectId: 'fragile-crystal',
   hoveredObjectId: null,
@@ -259,12 +270,18 @@ function selectChamber(levelNumber) {
     hudElements.chamberName.textContent = `Chamber ${padded}: ${chamber.name}`;
   }
 
+  gameState.isFailed = false;
+  gameState.lastStabilityLevel = 'stable';
   gameState.completionRevealTimer = -1;
+  gameState.failRevealTimer = -1;
+  gameState.pointerTilt = 0;
   showLevelCompleteModal(false);
+  showCrystalFailModal(false);
 
   syncHudDisplay();
   syncDripUI();
   syncSiphonUI();
+  syncStabilityUI();
 }
 
 /**
@@ -365,6 +382,63 @@ function syncSiphonUI() {
 }
 
 /**
+ * Updates HUD Crystal Stability meter and beam angle readout in real time.
+ */
+function syncStabilityUI() {
+  if (!gameState.balance) {
+    return;
+  }
+
+  const snap = gameState.balance.getSnapshot();
+  const stability = snap.stability;
+  const pct = stability.stabilityPercent;
+
+  if (hudElements.beamAngle) {
+    const sign = snap.angleDegrees > 0 ? '+' : '';
+    hudElements.beamAngle.textContent = `Tilt: ${sign}${snap.angleDegrees.toFixed(1)}°`;
+  }
+
+  if (hudElements.stabilityValue) {
+    hudElements.stabilityValue.textContent = `${pct}%`;
+  }
+
+  if (hudElements.stabilityTrack) {
+    hudElements.stabilityTrack.setAttribute('aria-valuenow', String(pct));
+  }
+
+  if (hudElements.stabilityFill) {
+    hudElements.stabilityFill.style.width = `${pct}%`;
+    hudElements.stabilityFill.classList.remove('is-stable', 'is-warning', 'is-critical');
+    hudElements.stabilityFill.classList.add(`is-${stability.level}`);
+  }
+
+  if (hudElements.stabilityState) {
+    hudElements.stabilityState.textContent = snap.hasFallen ? 'SHATTERED' : stability.label;
+    hudElements.stabilityState.classList.remove('is-matched', 'is-low', 'is-high');
+    if (stability.level === 'stable') {
+      hudElements.stabilityState.classList.add('is-matched');
+    } else if (stability.level === 'warning') {
+      hudElements.stabilityState.classList.add('is-low');
+    } else {
+      hudElements.stabilityState.classList.add('is-high');
+    }
+  }
+}
+
+/**
+ * Shows or hides the Crystal Shattered failure overlay.
+ */
+function showCrystalFailModal(visible) {
+  if (!crystalFailOverlay) {
+    return;
+  }
+  crystalFailOverlay.hidden = !visible;
+  if (visible && failRestartBtn) {
+    failRestartBtn.focus({ preventScroll: true });
+  }
+}
+
+/**
  * Shows or hides the Level Completed overlay after the Ancient Gate unlocks.
  */
 function showLevelCompleteModal(visible) {
@@ -392,7 +466,7 @@ function showLevelCompleteModal(visible) {
  * Starts or stops the water-drip mechanism cleanly.
  */
 function toggleWaterDrip() {
-  if (!gameState.clepsydra || gameState.clepsydra.gate.isUnlocked) {
+  if (!gameState.clepsydra || gameState.clepsydra.gate.isUnlocked || gameState.isFailed) {
     return;
   }
 
@@ -412,7 +486,7 @@ function toggleWaterDrip() {
  * Opens or closes the Siphon Valve connecting Vessel A and Vessel B.
  */
 function toggleSiphonValve() {
-  if (!gameState.clepsydra || gameState.clepsydra.gate.isUnlocked) {
+  if (!gameState.clepsydra || gameState.clepsydra.gate.isUnlocked || gameState.isFailed) {
     return;
   }
 
@@ -459,12 +533,18 @@ function restartChamber() {
   }
 
   gameState.pulses = [];
+  gameState.isFailed = false;
+  gameState.lastStabilityLevel = 'stable';
   gameState.completionRevealTimer = -1;
+  gameState.failRevealTimer = -1;
+  gameState.pointerTilt = 0;
   showLevelCompleteModal(false);
+  showCrystalFailModal(false);
   setPaused(false);
   syncHudDisplay();
   syncDripUI();
   syncSiphonUI();
+  syncStabilityUI();
   gameState.interactionBanner = 'Chamber Restarted — Match Vessel A & B to unlock the Ancient Gate';
 
   if (window.TempleAudio) {
@@ -611,8 +691,12 @@ function showScreen(targetKey) {
       gameState.clepsydra.setDripActive(false);
       syncDripUI();
     }
+    gameState.isFailed = false;
     gameState.completionRevealTimer = -1;
+    gameState.failRevealTimer = -1;
+    gameState.pointerTilt = 0;
     showLevelCompleteModal(false);
+    showCrystalFailModal(false);
     setPaused(false);
   }
 
@@ -648,7 +732,7 @@ function handleEscapeAction() {
   }
 
   if (gameState.activeScreen === 'gameplay') {
-    if (levelCompleteOverlay && !levelCompleteOverlay.hidden) {
+    if ((levelCompleteOverlay && !levelCompleteOverlay.hidden) || (crystalFailOverlay && !crystalFailOverlay.hidden)) {
       return;
     }
     if (window.TempleAudio) window.TempleAudio.playChime(gameState.isPaused ? 'confirm' : 'back');
@@ -878,7 +962,7 @@ function update(deltaTime) {
   }
 
   // Advance water-drip, siphon, matching check, and gate opening only during active gameplay
-  if (gameState.activeScreen === 'gameplay' && gameState.clepsydra) {
+  if (gameState.activeScreen === 'gameplay' && gameState.clepsydra && !gameState.isFailed) {
     const simResult = gameState.clepsydra.update(safeDelta, gameState.isPaused);
     if (simResult.waterChanged) {
       const snap = gameState.clepsydra.getSnapshot();
@@ -909,10 +993,44 @@ function update(deltaTime) {
     }
   }
 
-  // Advance crystal & tilting beam animation during active gameplay
+  // Advance crystal & tilting beam physics during active gameplay
   if (gameState.activeScreen === 'gameplay' && gameState.balance) {
-    const tiltInput = gameState.inputAxes ? gameState.inputAxes.tilt || 0 : 0;
-    gameState.balance.update(safeDelta, gameState.isPaused, tiltInput);
+    const keyTilt = gameState.inputAxes ? gameState.inputAxes.tilt || 0 : 0;
+    const combinedTilt = Math.max(-1, Math.min(1, keyTilt + gameState.pointerTilt));
+    const isLocked = Boolean(gameState.clepsydra && gameState.clepsydra.gate.isUnlocked);
+    const balResult = gameState.balance.update(safeDelta, gameState.isPaused, combinedTilt, isLocked);
+
+    if (!gameState.isPaused) {
+      syncStabilityUI();
+
+      // Play warning audio once when entering CRITICAL stability
+      if (
+        !balResult.hasFallen &&
+        balResult.stability.level === 'critical' &&
+        gameState.lastStabilityLevel !== 'critical' &&
+        window.TempleAudio
+      ) {
+        window.TempleAudio.playChime('warning');
+      }
+      gameState.lastStabilityLevel = balResult.stability.level;
+
+      // Handle Crystal-Fall Failure State
+      if (balResult.justFell && !gameState.isFailed) {
+        gameState.isFailed = true;
+        if (gameState.clepsydra) {
+          gameState.clepsydra.setDripActive(false);
+          gameState.clepsydra.setSiphonOpen(false);
+          syncDripUI();
+          syncSiphonUI();
+        }
+        syncStabilityUI();
+        gameState.interactionBanner = 'Balance Lost! Crystal shattered — Restart chamber to try again';
+        gameState.failRevealTimer = 0.65;
+        if (window.TempleAudio) {
+          window.TempleAudio.playChime('shatter');
+        }
+      }
+    }
   }
 
   if (gameState.completionRevealTimer > 0) {
@@ -920,6 +1038,14 @@ function update(deltaTime) {
     if (gameState.completionRevealTimer <= 0) {
       gameState.completionRevealTimer = -1;
       showLevelCompleteModal(true);
+    }
+  }
+
+  if (gameState.failRevealTimer > 0 && !gameState.isPaused) {
+    gameState.failRevealTimer -= safeDelta;
+    if (gameState.failRevealTimer <= 0) {
+      gameState.failRevealTimer = -1;
+      showCrystalFailModal(true);
     }
   }
 }
@@ -1045,6 +1171,9 @@ function initGame() {
       },
       onAxesChange: (axes) => {
         gameState.inputAxes = axes;
+      },
+      onPointerTiltChange: (tiltVal) => {
+        gameState.pointerTilt = tiltVal;
       }
     });
   }
@@ -1057,7 +1186,7 @@ function initGame() {
   gameState.lastTimestamp = 0;
   requestAnimationFrame(gameLoop);
 
-  console.log('GLYPH CLEPSYDRA (G1685) Phase 9 crystal & tilting beam system initialized.');
+  console.log('GLYPH CLEPSYDRA (G1685) Phase 10 crystal-balancing physics initialized.');
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

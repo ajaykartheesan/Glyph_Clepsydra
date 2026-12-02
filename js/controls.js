@@ -74,10 +74,12 @@
       onToggleSiphon,
       onHoverChange,
       onCanvasClick,
-      onAxesChange
+      onAxesChange,
+      onPointerTiltChange
     } = config;
 
     const pressedDirections = new Set();
+    let pointerTilt = 0;
     const pointer = {
       inside: false,
       stageX: 0,
@@ -98,12 +100,22 @@
       }
     }
 
+    function setPointerTilt(val) {
+      if (pointerTilt !== val) {
+        pointerTilt = val;
+        if (onPointerTiltChange) {
+          onPointerTiltChange(pointerTilt);
+        }
+      }
+    }
+
     /**
      * Clears all held keys and pointer hover state to prevent stuck inputs.
      */
     function resetInputs() {
       pressedDirections.clear();
       recomputeAxes();
+      setPointerTilt(0);
       if (pointer.hoveredId !== null) {
         pointer.hoveredId = null;
         if (onHoverChange) onHoverChange(null);
@@ -296,6 +308,7 @@
      */
     function handleMouseLeave() {
       pointer.inside = false;
+      setPointerTilt(0);
       if (pointer.hoveredId !== null) {
         pointer.hoveredId = null;
         if (onHoverChange) {
@@ -305,6 +318,27 @@
       if (canvas) {
         canvas.style.cursor = 'default';
       }
+    }
+
+    /**
+     * Applies continuous beam tilt while holding mouse down on left/right beam halves.
+     */
+    function handleCanvasMouseDown(event) {
+      if (!isGameplayActive() || event.button !== 0) {
+        return;
+      }
+      const pos = clientToStage(event.clientX, event.clientY);
+      const hit = findObjectAt(pos.x, pos.y);
+      if (hit && hit.id === 'tilting-beam') {
+        const offset = pos.x - hit.centerX;
+        if (Math.abs(offset) > 16) {
+          setPointerTilt(offset > 0 ? 1 : -1);
+        }
+      }
+    }
+
+    function handleMouseUp() {
+      setPointerTilt(0);
     }
 
     /**
@@ -335,6 +369,7 @@
     // Bind listeners
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('mouseup', handleMouseUp);
     window.addEventListener('blur', resetInputs);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -345,6 +380,7 @@
     if (canvas) {
       canvas.addEventListener('mousemove', handleMouseMove);
       canvas.addEventListener('mouseleave', handleMouseLeave);
+      canvas.addEventListener('mousedown', handleCanvasMouseDown);
       canvas.addEventListener('click', handleCanvasClick);
     }
 
