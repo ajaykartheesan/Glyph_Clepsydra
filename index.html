@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Glyph Clepsydra</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Main Game Canvas -->
+    <canvas id="game-canvas" aria-label="Glyph Clepsydra Game Canvas"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="hud hidden" aria-label="Game Heads Up Display">
+      <div class="hud-group hud-left">
+        <div class="hud-pill" title="Current Chamber">
+          <span class="hud-label" id="hud-level-name">I · Awakening</span>
+          <span class="hud-sub" id="hud-stage-badge"></span>
+        </div>
+        <div class="hud-pill" title="Time Remaining">
+          <span class="hud-icon">⧖</span>
+          <span id="hud-timer" class="hud-value">02:00</span>
+        </div>
+        <div class="hud-pill" title="Score">
+          <span class="hud-icon">✦</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-gauge-card" title="Crystal Stability">
+          <div class="hud-gauge-top">
+            <span class="hud-mini-label">STABILITY</span>
+            <span id="hud-stability-val" class="hud-mini-val">100%</span>
+          </div>
+          <div class="hud-bar-track">
+            <div id="hud-stability-fill" class="hud-bar-fill stability-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="hud-gauge-card" title="Desert Wind">
+          <div class="hud-gauge-top">
+            <span class="hud-mini-label">WIND</span>
+            <span id="hud-wind-val" class="hud-mini-val">0 mph</span>
+          </div>
+          <div class="hud-bar-track wind-track">
+            <div class="wind-center-mark"></div>
+            <div id="hud-wind-fill" class="hud-wind-bar"></div>
+          </div>
+        </div>
+
+        <div class="hud-gauge-card" title="Gate Lock Progress">
+          <div class="hud-gauge-top">
+            <span class="hud-mini-label">LOCK SEAL</span>
+            <span id="hud-lock-val" class="hud-mini-val">0%</span>
+          </div>
+          <div class="hud-bar-track">
+            <div id="hud-lock-fill" class="hud-bar-fill lock-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div id="hud-water-pills" class="hud-water-pills"></div>
+        <button id="btn-hud-sound" class="icon-btn" title="Toggle Audio" aria-label="Toggle Audio">♪</button>
+        <button id="btn-hud-restart" class="icon-btn" title="Restart Level" aria-label="Restart Level">↺</button>
+        <button id="btn-hud-pause" class="icon-btn" title="Pause (Esc/P)" aria-label="Pause Game">❚❚</button>
+      </div>
+    </header>
+
+    <!-- Bottom Touch / Mouse Controls -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Game Controls">
+      <div class="touch-cluster">
+        <button id="ctrl-tilt-left" class="ctrl-btn ctrl-hold" data-action="tiltLeft" aria-label="Tilt Beam Left">
+          <span class="ctrl-glyph">⟸</span>
+          <span class="ctrl-label">TILT [Q]</span>
+        </button>
+        <button id="ctrl-tilt-right" class="ctrl-btn ctrl-hold" data-action="tiltRight" aria-label="Tilt Beam Right">
+          <span class="ctrl-glyph">⟹</span>
+          <span class="ctrl-label">TILT [E]</span>
+        </button>
+      </div>
+
+      <div class="touch-cluster">
+        <button id="ctrl-drip" class="ctrl-btn ctrl-toggle" data-action="drip" aria-label="Toggle Water Drip">
+          <span class="ctrl-glyph">▾</span>
+          <span class="ctrl-label">DRIP [F]</span>
+        </button>
+        <button id="ctrl-siphon" class="ctrl-btn ctrl-toggle" data-action="siphon" aria-label="Toggle Main Siphon">
+          <span class="ctrl-glyph">⇄</span>
+          <span class="ctrl-label">SIPHON [G]</span>
+        </button>
+        <button id="ctrl-aux" class="ctrl-btn ctrl-toggle hidden" data-action="aux" aria-label="Toggle Auxiliary Valve C">
+          <span class="ctrl-glyph">⇵</span>
+          <span class="ctrl-label">VALVE C [T]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <section id="screen-menu" class="overlay screen-menu" aria-label="Main Menu">
+      <div class="panel menu-panel">
+        <div class="emblem" aria-hidden="true">
+          <div class="emblem-ring"></div>
+          <div class="emblem-diamond"></div>
+        </div>
+        <h1 class="game-title">Glyph Clepsydra</h1>
+        <p class="game-subtitle">Restore the Ancient Sandstone Sanctum</p>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn btn-primary navigable" data-nav="true">Play</button>
+          <button id="btn-levels" class="btn btn-secondary navigable" data-nav="true">Chambers</button>
+          <button id="btn-how" class="btn btn-secondary navigable" data-nav="true">Controls</button>
+          <button id="btn-settings" class="btn btn-secondary navigable" data-nav="true">Settings</button>
+        </div>
+
+        <p class="menu-hint">Navigate with WASD / Arrows · Activate with Space / Enter</p>
+      </div>
+    </section>
+
+    <!-- Level Select Overlay -->
+    <section id="screen-levels" class="overlay hidden" aria-label="Level Selection">
+      <div class="panel levels-panel">
+        <div class="panel-header">
+          <h2>Select Chamber</h2>
+          <button id="btn-levels-back" class="btn btn-small btn-secondary navigable">Back</button>
+        </div>
+        <div id="level-grid" class="level-grid"></div>
+      </div>
+    </section>
+
+    <!-- How to Play Overlay -->
+    <section id="screen-how" class="overlay hidden" aria-label="Controls and Guide">
+      <div class="panel info-panel">
+        <div class="panel-header">
+          <h2>Sanctum Controls</h2>
+          <button id="btn-how-back" class="btn btn-small btn-secondary navigable">Back</button>
+        </div>
+        <div class="controls-grid">
+          <div class="key-item"><kbd>Q</kbd> / <kbd>E</kbd><span>Tilt balance beam left / right</span></div>
+          <div class="key-item"><kbd>F</kbd><span>Toggle top water drip into Reservoir A</span></div>
+          <div class="key-item"><kbd>G</kbd><span>Toggle main siphon (A ⇄ B)</span></div>
+          <div class="key-item"><kbd>T</kbd><span>Toggle auxiliary Valve C (Chambers III–V)</span></div>
+          <div class="key-item"><kbd>WASD</kbd> / <kbd>Arrows</kbd><span>Navigate menus & buttons</span></div>
+          <div class="key-item"><kbd>Space</kbd> / <kbd>Enter</kbd><span>Activate focused button</span></div>
+          <div class="key-item"><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause or resume game</span></div>
+        </div>
+        <p class="info-note">
+          Match every reservoir to its glowing gold target band within tolerance while keeping the fragile cyan crystal centered on the tilting beam. Hold steady until the Gate Lock Seal reaches 100%.
+        </p>
+      </div>
+    </section>
+
+    <!-- Settings Overlay -->
+    <section id="screen-settings" class="overlay hidden" aria-label="Settings">
+      <div class="panel info-panel">
+        <div class="panel-header">
+          <h2>Settings</h2>
+          <button id="btn-settings-back" class="btn btn-small btn-secondary navigable">Back</button>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Master Volume</span>
+            <input id="setting-volume" type="range" min="0" max="100" value="70">
+          </label>
+          <label class="setting-row">
+            <span>Ambient Music</span>
+            <input id="setting-music" type="checkbox" checked>
+          </label>
+          <label class="setting-row">
+            <span>Sound Effects</span>
+            <input id="setting-sfx" type="checkbox" checked>
+          </label>
+          <label class="setting-row">
+            <span>Reduced Motion</span>
+            <input id="setting-reduced-motion" type="checkbox">
+          </label>
+          <div class="setting-row setting-danger">
+            <span>Saved Progress</span>
+            <button id="btn-reset-progress" class="btn btn-small btn-danger navigable">Reset Data</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="screen-pause" class="overlay hidden" aria-label="Paused">
+      <div class="panel modal-panel">
+        <h2>Paused</h2>
+        <p id="pause-subtitle" class="modal-subtitle">Chamber suspended</p>
+        <div class="menu-actions">
+          <button id="btn-resume" class="btn btn-primary navigable">Resume</button>
+          <button id="btn-pause-restart" class="btn btn-secondary navigable">Restart</button>
+          <button id="btn-pause-levels" class="btn btn-secondary navigable">Chambers</button>
+          <button id="btn-pause-menu" class="btn btn-secondary navigable">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Win Overlay -->
+    <section id="screen-win" class="overlay hidden" aria-label="Chamber Cleared">
+      <div class="panel modal-panel win-panel">
+        <div class="win-stars" id="win-stars">★★★</div>
+        <h2>Gate Unsealed</h2>
+        <p id="win-subtitle" class="modal-subtitle">The ancient waters flow in harmony.</p>
+        <div class="stats-row">
+          <div class="stat-box"><span>Score</span><strong id="win-score">0</strong></div>
+          <div class="stat-box"><span>Time Left</span><strong id="win-time">00:00</strong></div>
+          <div class="stat-box"><span>Stability</span><strong id="win-stability">100%</strong></div>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-next-level" class="btn btn-primary navigable">Next Chamber</button>
+          <button id="btn-win-restart" class="btn btn-secondary navigable">Replay</button>
+          <button id="btn-win-levels" class="btn btn-secondary navigable">Chambers</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lose Overlay -->
+    <section id="screen-lose" class="overlay hidden" aria-label="Chamber Failed">
+      <div class="panel modal-panel lose-panel">
+        <h2 id="lose-title">Crystal Shattered</h2>
+        <p id="lose-reason" class="modal-subtitle">The beam tilted beyond the crystal's limit.</p>
+        <div class="menu-actions">
+          <button id="btn-lose-restart" class="btn btn-primary navigable">Try Again</button>
+          <button id="btn-lose-levels" class="btn btn-secondary navigable">Chambers</button>
+          <button id="btn-lose-menu" class="btn btn-secondary navigable">Main Menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Scripts (modular vanilla JS, no frameworks) -->
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
