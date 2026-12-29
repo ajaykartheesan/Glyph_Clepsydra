@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <main id="app" class="app-shell">
     <!-- Main Game Canvas -->
-    <canvas id="game-canvas" aria-label="Glyph Clepsydra Game Canvas"></canvas>
+    <canvas id="game-canvas" role="img" aria-label="Glyph Clepsydra Game Canvas"></canvas>
 
     <!-- In-Game HUD -->
     <header id="hud" class="hud hidden" aria-label="Game Heads Up Display">
@@ -70,7 +70,7 @@
     </header>
 
     <!-- Bottom Touch / Mouse Controls -->
-    <div id="touch-controls" class="touch-controls hidden" aria-label="Game Controls">
+    <nav id="touch-controls" class="touch-controls hidden" aria-label="Game Controls">
       <div class="touch-cluster">
         <button id="ctrl-tilt-left" class="ctrl-btn ctrl-hold" data-action="tiltLeft" aria-label="Tilt Beam Left">
           <span class="ctrl-glyph">⟸</span>
@@ -96,7 +96,7 @@
           <span class="ctrl-label">VALVE C [T]</span>
         </button>
       </div>
-    </div>
+    </nav>
 
     <!-- Main Menu Overlay -->
     <section id="screen-menu" class="overlay screen-menu" aria-label="Main Menu">
@@ -121,7 +121,7 @@
     </section>
 
     <!-- Level Select Overlay -->
-    <section id="screen-levels" class="overlay hidden" aria-label="Level Selection">
+    <section id="screen-levels" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Level Selection">
       <div class="panel levels-panel">
         <div class="panel-header">
           <h2>Select Chamber</h2>
@@ -132,7 +132,7 @@
     </section>
 
     <!-- How to Play Overlay -->
-    <section id="screen-how" class="overlay hidden" aria-label="Controls and Guide">
+    <section id="screen-how" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Controls and Guide">
       <div class="panel info-panel">
         <div class="panel-header">
           <h2>Sanctum Controls</h2>
@@ -154,7 +154,7 @@
     </section>
 
     <!-- Settings Overlay -->
-    <section id="screen-settings" class="overlay hidden" aria-label="Settings">
+    <section id="screen-settings" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Settings">
       <div class="panel info-panel">
         <div class="panel-header">
           <h2>Settings</h2>
@@ -186,7 +186,7 @@
     </section>
 
     <!-- Pause Overlay -->
-    <section id="screen-pause" class="overlay hidden" aria-label="Paused">
+    <section id="screen-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Paused">
       <div class="panel modal-panel">
         <h2>Paused</h2>
         <p id="pause-subtitle" class="modal-subtitle">Chamber suspended</p>
@@ -200,7 +200,7 @@
     </section>
 
     <!-- Win Overlay -->
-    <section id="screen-win" class="overlay hidden" aria-label="Chamber Cleared">
+    <section id="screen-win" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Chamber Cleared">
       <div class="panel modal-panel win-panel">
         <div class="win-stars" id="win-stars">★★★</div>
         <h2>Gate Unsealed</h2>
@@ -219,7 +219,7 @@
     </section>
 
     <!-- Lose Overlay -->
-    <section id="screen-lose" class="overlay hidden" aria-label="Chamber Failed">
+    <section id="screen-lose" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Chamber Failed">
       <div class="panel modal-panel lose-panel">
         <h2 id="lose-title">Crystal Shattered</h2>
         <p id="lose-reason" class="modal-subtitle">The beam tilted beyond the crystal's limit.</p>
@@ -230,7 +230,7 @@
         </div>
       </div>
     </section>
-  </div>
+  </main>
 
   <!-- Scripts (modular vanilla JS, no frameworks) -->
   <script src="js/storage.js"></script>
