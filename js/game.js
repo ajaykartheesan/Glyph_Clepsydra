@@ -239,14 +239,18 @@ GC.Game.prototype.update = function (dt) {
     s.levels[i] = Math.max(0, s.levels[i] - level.drainRate * dt);
   }
 
-  // Objective check
+  // Objective check & live score updates
   let allInTarget = true;
+  let accuracySum = 0;
   for (let i = 0; i < s.levels.length; i++) {
-    if (Math.abs(s.levels[i] - stage.targets[i]) > level.tolerance) {
+    const err = Math.abs(s.levels[i] - stage.targets[i]);
+    if (err > level.tolerance) {
       allInTarget = false;
-      break;
     }
+    accuracySum += Math.max(0, 1 - err / 25);
   }
+  const avgAccuracy = accuracySum / s.levels.length;
+  s.score += (avgAccuracy * 8 + (s.stability / 100) * 4) * dt;
 
   if (allInTarget && s.stability >= 35) {
     s.holdTimer += dt;
