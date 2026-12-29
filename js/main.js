@@ -148,11 +148,6 @@
   }
 
   // Menu & Modal Button Events
-  $("btn-home").addEventListener("click", () => {
-    GC.Audio.sfxClick();
-    game.returnToMenu();
-    showOverlay("menu");
-  });
   $("btn-play").addEventListener("click", () => {
     GC.Audio.sfxClick();
     launchLevel(Math.min(saveData.unlockedLevel, GC.LEVELS.length));
