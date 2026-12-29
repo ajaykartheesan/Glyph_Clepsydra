@@ -151,5 +151,44 @@ GC.LEVELS = [
         targets: [44, 68, 60]
       }
     ]
+  },
+  {
+    id: 6,
+    roman: "VI",
+    name: "Sanctum Apex",
+    description: "Ultimate three-phase trial combining every hydraulic valve, tight tolerance, and relentless sandstorms.",
+    timeLimit: 210,
+    reservoirCount: 3,
+    hasAuxValve: true,
+    dripRate: 19,
+    siphonRate: 16,
+    auxRate: 15,
+    drainRate: 1.55,
+    holdDuration: 2.8,
+    tolerance: 4.5,
+    wind: {
+      base: 0.14,
+      amp: 0.92,
+      freq: 1.42,
+      gustChance: 0.36,
+      gustStrength: 1.05
+    },
+    stages: [
+      {
+        label: "Phase 1/3",
+        initialLevels: [18, 68, 22],
+        targets: [58, 44, 62]
+      },
+      {
+        label: "Phase 2/3",
+        initialLevels: null,
+        targets: [72, 54, 38]
+      },
+      {
+        label: "Phase 3/3",
+        initialLevels: null,
+        targets: [46, 66, 64]
+      }
+    ]
   }
 ];
