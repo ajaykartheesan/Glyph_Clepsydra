@@ -1,20 +1,25 @@
 /* Glyph Clepsydra — Ancient Sandstone & Glowing Cyan Temple Theme */
 :root {
-  --navy-deep: #0b111d;
-  --navy-mid: #132033;
-  --navy-glass: rgba(11, 18, 32, 0.84);
-  --sand-dark: #5c3d22;
-  --sand-mid: #8e643b;
+  --navy-deep: #07101f;
+  --navy-mid: #10243f;
+  --blue-royal: #1a3b66;
+  --navy-glass: rgba(11, 20, 36, 0.88);
+  --sand-deep: #2a190d;
+  --sand-dark: #4e311a;
+  --sand-mid: #7d5430;
   --sand-light: #c89f6b;
   --gold: #d4af37;
-  --gold-bright: #f4d87c;
+  --gold-bright: #f5db86;
+  --gold-shadow: #6e5112;
   --cyan: #29e3d5;
   --cyan-deep: #0b8e99;
   --danger: #e05a47;
-  --text-main: #f4ead6;
-  --text-muted: #b7a48a;
+  --text-main: #f6ecd7;
+  --text-muted: #c2ae90;
   --radius: 14px;
-  --shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  --shadow: 0 22px 60px rgba(4, 8, 16, 0.72), 0 0 0 1px rgba(212, 175, 55, 0.14);
+  --shadow-glow-cyan: 0 0 22px rgba(41, 227, 213, 0.42);
+  --shadow-glow-gold: 0 8px 26px rgba(212, 175, 55, 0.34);
 }
 
 * {
@@ -40,7 +45,7 @@ html, body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 25%, #1d2e45 0%, #0b111d 72%);
+  background: radial-gradient(circle at 50% 22%, var(--blue-royal) 0%, var(--navy-mid) 38%, var(--sand-deep) 100%);
 }
 
 #game-canvas {
@@ -321,15 +326,26 @@ html, body {
 }
 
 .panel {
+  position: relative;
   width: min(560px, 100%);
   max-height: 90vh;
   overflow-y: auto;
-  padding: 28px 30px;
+  padding: 30px 32px;
   border-radius: 18px;
-  background: linear-gradient(160deg, rgba(22, 34, 54, 0.96), rgba(12, 19, 31, 0.96));
-  border: 1.5px solid rgba(212, 175, 55, 0.55);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(244, 216, 124, 0.25);
+  background:
+    linear-gradient(155deg, rgba(26, 49, 78, 0.94) 0%, rgba(16, 28, 46, 0.96) 58%, rgba(46, 29, 15, 0.95) 100%);
+  border: 1.5px solid rgba(212, 175, 55, 0.62);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(245, 219, 134, 0.32), inset 0 -2px 18px rgba(42, 25, 13, 0.55);
   text-align: center;
+}
+
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 13px;
+  border: 1px solid rgba(245, 219, 134, 0.16);
+  pointer-events: none;
 }
 
 .levels-panel {
@@ -428,22 +444,24 @@ html, body {
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, var(--gold-bright), var(--gold) 70%, #9b7420);
-  color: #161006;
+  background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 65%, #9e761e 100%);
+  color: #1c1205;
   border-color: #fff2be;
-  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.35);
+  box-shadow: var(--shadow-glow-gold), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .btn-primary:hover, .btn-primary:focus-visible {
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(41, 227, 213, 0.45);
+  box-shadow: var(--shadow-glow-cyan), var(--shadow-glow-gold);
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
 }
 
 .btn-secondary {
-  background: rgba(19, 32, 51, 0.85);
+  background: linear-gradient(180deg, rgba(26, 59, 102, 0.72), rgba(16, 36, 63, 0.88));
   color: var(--text-main);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(245, 219, 134, 0.14);
 }
 
 .btn-secondary:hover, .btn-secondary:focus-visible {
