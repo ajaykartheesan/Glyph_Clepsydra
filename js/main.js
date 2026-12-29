@@ -157,6 +157,13 @@
     GC.Audio.sfxClick();
     launchLevel(Math.min(saveData.unlockedLevel, GC.LEVELS.length));
   });
+  $("btn-new-game").addEventListener("click", () => {
+    GC.Audio.sfxClick();
+    const fresh = GC.Storage.reset();
+    Object.assign(saveData, fresh);
+    applySettingsToUI();
+    launchLevel(1);
+  });
   $("btn-levels").addEventListener("click", () => {
     GC.Audio.sfxClick();
     renderLevelGrid();
