@@ -204,6 +204,10 @@ GC.Game.prototype.update = function (dt) {
   // Hydraulic simulation
   if (s.dripOn) {
     s.levels[0] = Math.min(100, s.levels[0] + level.dripRate * dt);
+    if (s.levels[0] > stage.targets[0] + level.tolerance) {
+      this.triggerLose("Reservoir Overflowed", "The dripping water crossed Basin A's target limit.");
+      return;
+    }
     s.dripSoundTimer -= dt;
     if (s.dripSoundTimer <= 0) {
       s.dripSoundTimer = 0.28;
