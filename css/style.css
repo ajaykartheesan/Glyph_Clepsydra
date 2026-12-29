@@ -167,7 +167,14 @@ html, body {
 }
 
 .lock-fill {
-  background: linear-gradient(90deg, var(--gold), var(--cyan));
+  background: linear-gradient(90deg, var(--gold), var(--cyan), var(--gold-bright));
+  background-size: 200% 100%;
+  animation: lockShimmer 2.4s linear infinite;
+}
+
+@keyframes lockShimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
 }
 
 .wind-track {

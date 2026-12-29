@@ -287,6 +287,19 @@ GC.Renderer.prototype.drawReservoirs = function (ctx, layout, state, t) {
     ctx.closePath();
     ctx.fill();
 
+    // Subtle rising shimmer bubbles inside water
+    if (!state.reducedMotion && waterH > 20) {
+      ctx.fillStyle = "rgba(210, 255, 252, 0.35)";
+      for (let b = 0; b < 3; b++) {
+        const bx = x + tank.w * (0.22 + ((b * 0.28 + Math.sin(t * 1.1 + b + i) * 0.06)));
+        const cycle = (t * (0.35 + b * 0.12) + b * 0.37 + i * 0.2) % 1;
+        const by = y + tank.h - cycle * Math.max(8, waterH - 8);
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.5 + (b % 2) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     // Target tolerance band
     const bandTop = y + tank.h * (1 - Math.min(100, target + tol) / 100);
     const bandBot = y + tank.h * (1 - Math.max(0, target - tol) / 100);
@@ -363,10 +376,11 @@ GC.Renderer.prototype.drawBalanceBeam = function (ctx, layout, state, t) {
   // Fragile glowing cyan crystal on the beam
   const cx = state.crystalPos * (beamLen * 0.44);
   const danger = state.stability < 40;
+  const hoverBob = state.reducedMotion ? 0 : Math.sin(t * 3.8) * 2.2;
   ctx.save();
-  ctx.translate(cx, -24);
+  ctx.translate(cx, -24 + hoverBob);
   ctx.shadowColor = danger ? "#ff5b47" : "#29e3d5";
-  ctx.shadowBlur = danger ? 24 : 18 + Math.sin(t * 6) * 4;
+  ctx.shadowBlur = danger ? 26 + Math.sin(t * 14) * 6 : 20 + Math.sin(t * 5) * 6;
   ctx.fillStyle = danger ? "#ff8270" : "#6efffa";
   ctx.beginPath();
   ctx.moveTo(0, -18);
